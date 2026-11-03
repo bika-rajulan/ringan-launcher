@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar dialog gaya tvOS: abu-abu gelap dengan sudut membulat besar. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16dp">
+    <shape>
+        <solid android:color="@color/dialog_bg" />
+        <corners android:radius="24dp" />
+    </shape>
+</inset>

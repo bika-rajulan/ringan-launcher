@@ -12,52 +12,41 @@
     android:longClickable="true"
     android:orientation="vertical">
 
-    <!-- Cincin fokus digambar di luar kartu dengan sela, supaya tetap terlihat di banner putih.
-         duplicateParentState: cincin mengikuti status fokus tile induknya. -->
+    <!-- Kartu yang difokus membesar dan terangkat, seperti di Apple TV. Ukuran sebenarnya dihitung
+         di AllAppsActivity agar kolom pas selebar layar. -->
     <FrameLayout
-        android:id="@+id/frame"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/tile_focus"
-        android:duplicateParentState="true"
-        android:padding="@dimen/focus_ring_pad">
+        android:id="@+id/card"
+        android:layout_width="@dimen/tile_min_w"
+        android:layout_height="@dimen/tile_min_h"
+        android:background="@drawable/tile_bg">
 
-        <!-- Ukuran sebenarnya dihitung di MainActivity agar kolom pas selebar layar. -->
-        <FrameLayout
-            android:id="@+id/card"
-            android:layout_width="@dimen/tile_min_w"
-            android:layout_height="@dimen/tile_min_h"
-            android:background="@drawable/tile_card">
+        <ImageView
+            android:id="@+id/banner"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
 
-            <ImageView
-                android:id="@+id/banner"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:importantForAccessibility="no"
-                android:scaleType="centerCrop"
-                android:visibility="gone" />
-
-            <ImageView
-                android:id="@+id/icon"
-                android:layout_width="@dimen/tile_icon"
-                android:layout_height="@dimen/tile_icon"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:visibility="gone" />
-        </FrameLayout>
+        <ImageView
+            android:id="@+id/icon"
+            android:layout_width="@dimen/tile_icon"
+            android:layout_height="@dimen/tile_icon"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
     </FrameLayout>
 
     <TextView
         android:id="@+id/label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="10dp"
         android:duplicateParentState="true"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center_horizontal"
         android:maxLines="1"
-        android:paddingLeft="@dimen/focus_ring_pad"
-        android:paddingRight="@dimen/focus_ring_pad"
-        android:textColor="@color/tile_label"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 </LinearLayout>

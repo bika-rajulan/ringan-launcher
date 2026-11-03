@@ -145,8 +145,8 @@ object Weather {
 
 enum class Tone(val color: Int) {
     GOOD(R.color.status_good),
-    NEUTRAL(R.color.dim),
-    WARNING(R.color.amber),
+    NEUTRAL(R.color.text_secondary),
+    WARNING(R.color.accent),
     BAD(R.color.status_bad),
 }
 

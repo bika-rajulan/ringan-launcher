@@ -16,16 +16,12 @@ data class RinganConfig(
     val latitude: Double,
     val longitude: Double,
     val karaoke: List<KaraokeChannel>,
-    /** Bunyi bel dan pengumuman suara saat membuka aplikasi dari papan. */
-    val announcements: Boolean,
     val prayerEnabled: Boolean,
     /** Menit pengaman yang ditambahkan ke waktu sholat (Kemenag lazimnya 2). */
     val prayerIhtiyat: Int,
-    /** Pengumuman saat masuk waktu sholat. */
-    val prayerReminder: Boolean,
-    /** Azan setelah pengumuman sholat, kalau rekaman azan.* sudah dikirim ke TV. */
+    /** Azan saat masuk waktu sholat, kalau rekaman azan.* sudah dikirim ke TV. */
     val azan: Boolean,
-    /** Jam tayang anak; null kalau bagian "parental" tidak diisi atau PIN-nya tidak valid. */
+    /** Jam nonton anak; null kalau tidak ada PIN orang tua (di config.json maupun dibuat di TV). */
     val parental: ParentalRules?,
     val airport: String,
     val flightsApiKey: String?,
@@ -50,10 +46,8 @@ data class RinganConfig(
                 KaraokeChannel("Lagu Daerah", "karaoke lagu daerah makassar bugis"),
                 KaraokeChannel("Lagu Nasional", "karaoke lagu nasional indonesia"),
             ),
-            announcements = true,
             prayerEnabled = true,
             prayerIhtiyat = 2,
-            prayerReminder = true,
             azan = true,
             parental = null,
             airport = "UPG",
@@ -98,11 +92,9 @@ data class RinganConfig(
                 latitude = json.optDouble("latitude", DEFAULT.latitude),
                 longitude = json.optDouble("longitude", DEFAULT.longitude),
                 karaoke = karaoke(json.opt("karaoke")),
-                announcements = json.optBoolean("announcements", DEFAULT.announcements),
                 prayerEnabled = prayer?.optBoolean("enabled", DEFAULT.prayerEnabled) ?: DEFAULT.prayerEnabled,
                 prayerIhtiyat = prayer?.optInt("ihtiyatMinutes", DEFAULT.prayerIhtiyat)?.coerceIn(0, 10)
                     ?: DEFAULT.prayerIhtiyat,
-                prayerReminder = prayer?.optBoolean("reminder", DEFAULT.prayerReminder) ?: DEFAULT.prayerReminder,
                 azan = prayer?.optBoolean("azan", DEFAULT.azan) ?: DEFAULT.azan,
                 parental = parental(json.optJSONObject("parental")),
                 airport = flights?.optString("airport")?.trim()?.uppercase()?.takeIf { it.length == 3 } ?: DEFAULT.airport,
@@ -144,11 +136,12 @@ data class RinganConfig(
             // Tanpa PIN yang valid, gerbang tidak bisa dibuka; lebih aman fitur ini dimatikan.
             val pin = json.optString("pin").trim().takeIf { PIN.matches(it) } ?: return null
             val default = ParentalRules.DEFAULT
+            // Format lama punya batas sesi dan jatah harian terpisah; sekarang satu jatah per hari.
+            val legacyLimit = json.optInt("dailyMinutes", 0).takeIf { it > 0 }
+                ?: json.optInt("sessionMinutes", default.limitMinutes)
             return ParentalRules(
                 pin = pin,
-                sessionMinutes = json.optInt("sessionMinutes", default.sessionMinutes).coerceAtLeast(0),
-                breakMinutes = json.optInt("breakMinutes", default.breakMinutes).coerceAtLeast(1),
-                dailyMinutes = json.optInt("dailyMinutes", default.dailyMinutes).coerceAtLeast(0),
+                limitMinutes = json.optInt("limitMinutes", legacyLimit).coerceAtLeast(0),
                 bedtimeMinute = if (json.has("bedtime")) clock(json.optString("bedtime")) else default.bedtimeMinute,
                 wakeupMinute = clock(json.optString("wakeup")) ?: default.wakeupMinute,
                 unlockMinutes = json.optInt("unlockMinutes", default.unlockMinutes).coerceAtLeast(1),

@@ -3,10 +3,11 @@ package id.ringan.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
 import java.util.Locale
 
 /**
- * Jam tayang yang diubah langsung di TV, tanpa laptop. Disimpan di TV dan mengalahkan bagian
+ * Aturan nonton anak yang diubah langsung di TV, tanpa laptop. Disimpan di TV dan mengalahkan bagian
  * "parental" di config.json, supaya config.json yang dikirim ulang (misalnya untuk API key) tidak
  * menghapusnya. "Pakai lagi nilai dari config.json" menghapus semuanya.
  */
@@ -18,9 +19,7 @@ object ParentSettings {
         val from = base ?: ParentalRules.DEFAULT
         return from.copy(
             pin = pin,
-            sessionMinutes = prefs.getInt(KEY_SESSION, from.sessionMinutes),
-            breakMinutes = prefs.getInt(KEY_BREAK, from.breakMinutes),
-            dailyMinutes = prefs.getInt(KEY_DAILY, from.dailyMinutes),
+            limitMinutes = prefs.getInt(KEY_LIMIT, from.limitMinutes),
             bedtimeMinute = if (prefs.contains(KEY_BEDTIME)) {
                 prefs.getInt(KEY_BEDTIME, NO_BEDTIME).takeIf { it != NO_BEDTIME }
             } else {
@@ -42,19 +41,19 @@ object ParentSettings {
     private fun prefs(context: Context) = context.getSharedPreferences("parent_settings", Context.MODE_PRIVATE)
 
     /**
-     * Menu pengaturan dari papan. Kalau jam tayang belum aktif, orang tua membuat PIN dulu; kalau
-     * sudah, PIN lama diminta. [onChanged] dipanggil setiap ada yang tersimpan.
+     * Menu pengaturan. Kalau belum ada PIN, orang tua membuat PIN dulu. Dalam mode orang tua menu
+     * langsung terbuka; selain itu PIN diminta. [onChanged] dipanggil setiap ada yang tersimpan.
      */
     fun open(activity: Activity, onChanged: () -> Unit) {
         val rules = RinganConfig.load(activity).parental
-        if (rules == null) {
-            activity.askNewPin(onCancel = null) {
+        when {
+            rules == null -> activity.askNewPin(onCancel = null) {
                 savePin(activity, it)
                 onChanged()
                 showMenu(activity, onChanged)
             }
-        } else {
-            activity.askParentPin(rules) { showMenu(activity, onChanged) }
+            Viewers.current(activity) == Viewer.PARENT -> showMenu(activity, onChanged)
+            else -> activity.askParentPin(rules) { showMenu(activity, onChanged) }
         }
     }
 
@@ -66,21 +65,9 @@ object ParentSettings {
             back()
         }
         val items = mutableListOf<Pair<String, () -> Unit>>(
-            activity.getString(R.string.settings_session, activity.minutesText(rules.sessionMinutes)) to {
-                activity.askMinutes(R.string.settings_session_title, SESSION_CHOICES, rules.sessionMinutes, back) {
-                    save(activity, KEY_SESSION, it)
-                    reopen()
-                }
-            },
-            activity.getString(R.string.settings_break, activity.minutesText(rules.breakMinutes)) to {
-                activity.askMinutes(R.string.settings_break_title, BREAK_CHOICES, rules.breakMinutes, back) {
-                    save(activity, KEY_BREAK, it)
-                    reopen()
-                }
-            },
-            activity.getString(R.string.settings_daily, activity.minutesText(rules.dailyMinutes)) to {
-                activity.askMinutes(R.string.settings_daily_title, DAILY_CHOICES, rules.dailyMinutes, back) {
-                    save(activity, KEY_DAILY, it)
+            activity.getString(R.string.settings_limit, activity.minutesText(rules.limitMinutes)) to {
+                activity.askMinutes(R.string.settings_limit_title, LIMIT_CHOICES, rules.limitMinutes, back) {
+                    save(activity, KEY_LIMIT, it)
                     reopen()
                 }
             },
@@ -110,6 +97,19 @@ object ParentSettings {
                 }
             },
             activity.getString(R.string.settings_dns, activity.dnsText()) to { activity.chooseDns { showMenu(activity, onChanged) } },
+            activity.getString(R.string.settings_saver, activity.saverText(SaverSettings.minutes(activity))) to {
+                activity.askSaverMinutes(back) {
+                    SaverSettings.setMinutes(activity, it)
+                    back()
+                }
+            },
+            activity.getString(
+                R.string.settings_saver_system,
+                activity.getString(if (SaverSettings.systemEnabled(activity)) R.string.value_on else R.string.value_off),
+            ) to { activity.toggleSystemSaver(back) },
+            activity.getString(R.string.settings_saver_preview) to {
+                activity.startActivity(Intent(activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_SHOW_SAVER, true))
+            },
         )
         if (hasOverrides(activity)) {
             items += activity.getString(R.string.settings_reset) to {
@@ -164,17 +164,53 @@ object ParentSettings {
 
     /** PIN baru 4 angka, dimasukkan dua kali supaya tidak salah ketik. */
     private fun Activity.askNewPin(onCancel: (() -> Unit)?, onPin: (String) -> Unit) {
-        val wheels = List(PIN_LENGTH) { digitWheel() }
-        askWheels(getString(R.string.pin_new_title), getString(R.string.pin_hint), wheels, R.string.settings_next, onCancel = onCancel) { first ->
-            askWheels(getString(R.string.pin_confirm_title), getString(R.string.pin_hint), wheels, R.string.settings_save, onCancel = onCancel) { second ->
+        askPin(getString(R.string.pin_new_title), PIN_LENGTH, onCancel = onCancel) { first ->
+            askPin(getString(R.string.pin_confirm_title), PIN_LENGTH, onCancel = onCancel) { second ->
                 if (first == second) {
-                    onPin(first.joinToString(""))
+                    onPin(first)
                 } else {
                     toast(R.string.pin_mismatch)
                     onCancel?.invoke()
                 }
             }
         }
+    }
+
+    private fun Activity.saverText(minutes: Int): String =
+        if (minutes == 0) getString(R.string.value_off) else getString(R.string.saver_after, minutes)
+
+    private fun Activity.askSaverMinutes(onCancel: () -> Unit, onPick: (Int) -> Unit) {
+        val values = SaverSettings.CHOICES
+        askWheels(
+            getString(R.string.settings_saver_title),
+            getString(R.string.wheel_hint),
+            listOf(Wheel(values.map { saverText(it) }, values.indexOf(SaverSettings.minutes(this)).coerceAtLeast(0))),
+            R.string.settings_save,
+            onCancel = onCancel,
+        ) { onPick(values[it[0]]) }
+    }
+
+    private fun Activity.toggleSystemSaver(onDone: () -> Unit) {
+        if (!PrivateDns.canChange(this)) {
+            showPermissionNeeded(onDone)
+            return
+        }
+        val message = when (SaverSettings.setSystem(this, !SaverSettings.systemEnabled(this))) {
+            SaverSettings.Result.ON -> getString(R.string.saver_system_on, SaverSettings.minutes(this).takeIf { it > 0 } ?: 10)
+            SaverSettings.Result.ON_TIMEOUT_UNCHANGED -> getString(R.string.saver_system_on_timeout)
+            SaverSettings.Result.OFF -> getString(R.string.saver_system_off)
+        }
+        toast(message)
+        onDone()
+    }
+
+    private fun Activity.showPermissionNeeded(onDone: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.settings_title)
+            .setMessage(if (PrivateDns.supported()) R.string.system_permission_needed else R.string.dns_unsupported)
+            .setPositiveButton(android.R.string.ok) { _, _ -> onDone() }
+            .setOnCancelListener { onDone() }
+            .show()
     }
 
     private fun Activity.dnsText(): String {
@@ -185,12 +221,7 @@ object ParentSettings {
 
     private fun Activity.chooseDns(onDone: () -> Unit) {
         if (!PrivateDns.canChange(this)) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dns_title)
-                .setMessage(if (PrivateDns.supported()) R.string.dns_need_permission else R.string.dns_unsupported)
-                .setPositiveButton(android.R.string.ok) { _, _ -> onDone() }
-                .setOnCancelListener { onDone() }
-                .show()
+            showPermissionNeeded(onDone)
             return
         }
         val current = PrivateDns.currentHost(this)
@@ -228,17 +259,13 @@ object ParentSettings {
     private fun clockOfDay(minute: Int) = String.format(Locale.US, "%02d:%02d", minute / 60, minute % 60)
 
     private const val KEY_PIN = "pin"
-    private const val KEY_SESSION = "session_minutes"
-    private const val KEY_BREAK = "break_minutes"
-    private const val KEY_DAILY = "daily_minutes"
+    private const val KEY_LIMIT = "limit_minutes"
     private const val KEY_BEDTIME = "bedtime_minute"
     private const val KEY_WAKEUP = "wakeup_minute"
     private const val KEY_UNLOCK = "unlock_minutes"
     private const val NO_BEDTIME = -1
     private const val PIN_LENGTH = 4
 
-    private val SESSION_CHOICES = listOf(0, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240)
-    private val BREAK_CHOICES = listOf(5, 10, 15, 20, 30, 45, 60)
-    private val DAILY_CHOICES = listOf(0, 30, 60, 90, 120, 150, 180, 240, 300, 360)
+    private val LIMIT_CHOICES = listOf(0, 15, 30, 45, 60, 90, 120, 150, 180, 240)
     private val UNLOCK_CHOICES = listOf(15, 30, 45, 60, 90, 120)
 }

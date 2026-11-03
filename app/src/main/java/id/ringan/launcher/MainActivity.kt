@@ -8,15 +8,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -38,39 +41,55 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 
 /**
- * Layar Home: papan keberangkatan berisi aplikasi pilihan, jam, cuaca, jadwal sholat, dan jadwal
- * penerbangan bandara. Juga menampilkan layar "mendarat" saat gerbang jam tayang anak ditutup.
+ * Layar Home bergaya Apple TV: jam, sholat berikutnya, cuaca, dan penerbangan bandara di bagian atas,
+ * lalu tile aplikasi. Setiap kali TV dinyalakan, layar ini bertanya siapa yang menonton: orang tua
+ * (dengan PIN, bebas sampai TV dimatikan) atau anak (dengan jatah nonton). Saat jatah anak habis atau
+ * masuk jam tidur, layar terkunci menutupinya sampai orang tua memasukkan PIN.
  */
 class MainActivity : Activity() {
 
-    private sealed class BoardItem(val key: String) {
-        class App(val app: AppEntry) : BoardItem(app.packageName)
-        class Karaoke(val index: Int) : BoardItem(LauncherPrefs.karaokeKey(index))
-        object AllApps : BoardItem(ALL_APPS_KEY)
+    private sealed class HomeItem(val key: String) {
+        class App(val app: AppEntry) : HomeItem(app.packageName)
+        class Karaoke(val index: Int) : HomeItem(LauncherPrefs.karaokeKey(index))
+        object AllApps : HomeItem(ALL_APPS_KEY)
+        object Menu : HomeItem(MENU_KEY)
     }
 
     private lateinit var prefs: LauncherPrefs
     private lateinit var scroll: ScrollView
+    private lateinit var homeContent: ViewGroup
     private lateinit var rows: LinearLayout
-    private lateinit var clock: FlapView
-    private lateinit var date: FlapView
+    private lateinit var clock: TextView
+    private lateinit var date: TextView
+    private lateinit var prayerView: TextView
+    private lateinit var viewerChip: TextView
+    private lateinit var timeLeft: TextView
     private lateinit var weatherIcon: WeatherView
     private lateinit var weatherTemp: TextView
     private lateinit var weatherDesc: TextView
     private lateinit var weatherPlace: TextView
+    private lateinit var weatherHourly: LinearLayout
     private lateinit var flightsIcon: ImageView
     private lateinit var flightsTitle: TextView
     private lateinit var flightsSource: TextView
     private lateinit var flightsHint: TextView
     private lateinit var flightsRows: LinearLayout
-    private lateinit var boardContent: ViewGroup
-    private lateinit var prayerView: TextView
-    private lateinit var flightLeft: TextView
-    private lateinit var weatherHourly: LinearLayout
-    private lateinit var landing: View
-    private lateinit var landingTitle: FlapView
-    private lateinit var landingMessage: TextView
-    private lateinit var landingUnlock: View
+    private lateinit var lockScreen: View
+    private lateinit var lockIcon: ImageView
+    private lateinit var lockTitle: TextView
+    private lateinit var lockMessage: TextView
+    private lateinit var lockContinue: View
+    private lateinit var whoScreen: View
+    private lateinit var whoChild: View
+    private lateinit var whoChildHint: TextView
+    private lateinit var saverView: View
+    private lateinit var boardSaver: BoardSaver
+    private lateinit var photo: ImageView
+    private lateinit var photoScrim: View
+    /** Ukuran dan waktu ubah latar.jpg yang sedang tampil; fotonya hanya dibaca ulang kalau berubah. */
+    private var photoStamp: String? = null
+    private var lastInteraction = 0L
+    private var showSaverOnResume = false
 
     private val appLoader = Executors.newSingleThreadExecutor()
     private val network = Executors.newSingleThreadExecutor()
@@ -93,17 +112,11 @@ class MainActivity : Activity() {
     /** Hanya dipakai dari thread [network]. */
     private val logoLoader by lazy { AirlineLogos(applicationContext) }
     private var showingArrivals = false
-
-    private var announcer: Announcer? = null
-    /** Selama pengumuman berbunyi, tekanan OK berikutnya diabaikan. */
-    private var announcing = false
     private var prayerDay: String? = null
     private var prayerToday: List<PrayerTimes.Time> = emptyList()
 
     private val clockFormat by lazy { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    private val dateFormat by lazy { SimpleDateFormat("EEE d MMM", Locale.getDefault()) }
-    private val dayFormat by lazy { SimpleDateFormat("EEEE", Locale.getDefault()) }
-    private val shortDateFormat by lazy { SimpleDateFormat("d MMM", Locale.getDefault()) }
+    private val dateFormat by lazy { SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()) }
     private val dayKeyFormat by lazy { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
     private val billingMonthFormat by lazy {
         SimpleDateFormat("yyyy-MM", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
@@ -116,15 +129,15 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) = updateClock()
     }
 
-    /** Selama layar terlihat: papan penerbangan disaring ulang tiap 30 detik, cuaca tiap 30 menit. */
+    /** Selama layar terlihat: penerbangan disaring ulang tiap 30 detik, cuaca tiap 30 menit. */
     private val refreshTask = object : Runnable {
         override fun run() {
             refreshOnlineInfo()
-            mainHandler.postDelayed(this, BOARD_REFRESH_MS)
+            mainHandler.postDelayed(this, REFRESH_MS)
         }
     }
 
-    /** Panel penerbangan bergantian antara keberangkatan dan kedatangan, seperti papan bandara. */
+    /** Kartu penerbangan bergantian antara keberangkatan dan kedatangan. */
     private val rotateFlightsTask = object : Runnable {
         override fun run() {
             if (flights != null) {
@@ -135,40 +148,64 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Screensaver muncul setelah layar utama dibiarkan diam selama [SaverSettings.minutes]. */
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            val minutes = SaverSettings.minutes(this@MainActivity)
+            if (minutes > 0 && SystemClock.elapsedRealtime() - lastInteraction >= minutes * 60_000L) showSaver()
+            mainHandler.postDelayed(this, IDLE_CHECK_MS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_board)
+        setContentView(R.layout.activity_home)
         prefs = LauncherPrefs(this)
         config = RinganConfig.load(this)
         prefs.addKaraokeRowsOnce(config.karaoke.size)
-        // Disiapkan sejak awal supaya pengumuman pertama tidak kehilangan suara.
-        if (config.announcements || config.parental != null) announcer = Announcer(this)
         scroll = findViewById(R.id.scroll)
+        homeContent = findViewById(R.id.home_content)
         rows = findViewById(R.id.rows)
+        photo = findViewById(R.id.home_photo)
+        photoScrim = findViewById(R.id.home_photo_scrim)
         clock = findViewById(R.id.clock)
         date = findViewById(R.id.date)
+        prayerView = findViewById(R.id.prayer_next)
+        viewerChip = findViewById(R.id.viewer_chip)
+        timeLeft = findViewById(R.id.time_left)
         weatherIcon = findViewById(R.id.weather_icon)
         weatherTemp = findViewById(R.id.weather_temp)
         weatherDesc = findViewById(R.id.weather_desc)
         weatherPlace = findViewById(R.id.weather_place)
+        weatherHourly = findViewById(R.id.weather_hourly)
         flightsIcon = findViewById(R.id.flights_icon)
         flightsTitle = findViewById(R.id.flights_title)
         flightsSource = findViewById(R.id.flights_source)
         flightsHint = findViewById(R.id.flights_hint)
         flightsRows = findViewById(R.id.flights_rows)
-        boardContent = findViewById(R.id.board_content)
-        prayerView = findViewById(R.id.prayer_next)
-        flightLeft = findViewById(R.id.flight_left)
-        weatherHourly = findViewById(R.id.weather_hourly)
-        landing = findViewById(R.id.landing)
-        landingTitle = findViewById(R.id.landing_title)
-        landingMessage = findViewById(R.id.landing_message)
-        landingUnlock = findViewById(R.id.landing_unlock)
-        landingUnlock.setOnClickListener {
-            config.parental?.let { rules -> unlockWithPin(rules) { updateParental() } }
+        lockScreen = findViewById(R.id.lock_screen)
+        lockIcon = findViewById(R.id.lock_icon)
+        lockTitle = findViewById(R.id.lock_title)
+        lockMessage = findViewById(R.id.lock_message)
+        lockContinue = findViewById(R.id.lock_continue)
+        whoScreen = findViewById(R.id.who_screen)
+        whoChild = findViewById(R.id.who_child)
+        whoChildHint = findViewById(R.id.who_child_hint)
+        saverView = findViewById(R.id.saver)
+        boardSaver = BoardSaver(saverView)
+
+        lockContinue.setOnClickListener { config.parental?.let { rules -> unlockWithPin(rules) { updateGate() } } }
+        findViewById<View>(R.id.lock_parent).setOnClickListener { chooseParent() }
+        val whoParent = findViewById<View>(R.id.who_parent)
+        whoParent.setOnClickListener { chooseParent() }
+        whoChild.setOnClickListener {
+            Viewers.set(this, Viewer.CHILD)
+            updateGate()
         }
+        // Avatar yang difokus membesar, seperti pilihan pengguna di Apple TV.
+        liftOnFocus(whoParent, findViewById(R.id.who_parent_avatar))
+        liftOnFocus(whoChild, findViewById(R.id.who_child_avatar))
         weatherPlace.text = config.city
-        flightsTitle.text = getString(R.string.flights_title_departures, config.airport)
 
         registerReceiver(packageReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -177,7 +214,7 @@ class MainActivity : Activity() {
             addDataScheme("package")
         })
 
-        // Launcher tidak boleh tertutup oleh tombol Back; Back cukup kembali ke baris pertama.
+        // Launcher tidak boleh tertutup oleh tombol Back; Back cukup kembali ke tile pertama.
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
@@ -193,18 +230,23 @@ class MainActivity : Activity() {
         super.onResume()
         Parental.boardVisible = true
         reloadConfig()
+        loadPhoto()
         registerReceiver(timeReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         })
         updateClock()
-        if (apps != null) {
-            if (prefs.board != renderedBoard) render() else refreshStatuses()
-        }
+        if (apps != null && prefs.board != renderedBoard) render()
         mainHandler.post(refreshTask)
         mainHandler.postDelayed(rotateFlightsTask, FLIGHTS_ROTATE_MS)
-        updateLanding()
+        if (showSaverOnResume) {
+            showSaverOnResume = false
+            showSaver()
+        } else {
+            hideSaver()
+        }
+        mainHandler.postDelayed(idleCheck, IDLE_CHECK_MS)
     }
 
     override fun onPause() {
@@ -212,6 +254,8 @@ class MainActivity : Activity() {
         unregisterReceiver(timeReceiver)
         mainHandler.removeCallbacks(refreshTask)
         mainHandler.removeCallbacks(rotateFlightsTask)
+        mainHandler.removeCallbacks(idleCheck)
+        hideSaver()
         super.onPause()
     }
 
@@ -219,25 +263,24 @@ class MainActivity : Activity() {
         unregisterReceiver(packageReceiver)
         appLoader.shutdownNow()
         network.shutdownNow()
-        announcer?.shutdown()
         super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false)) {
+        when {
+            intent.getBooleanExtra(EXTRA_SHOW_SAVER, false) -> {
+                // Pratinjau dari Pengaturan orang tua; onResume menyusul dan tidak boleh menutupnya.
+                showSaverOnResume = true
+                showSaver()
+            }
             // Dibawa ke depan oleh RemoteKeyService: Setelan Android dibuka tanpa PIN.
-            openAndroidSettings()
-            return
-        }
-        val landed = intent.getStringExtra(EXTRA_LANDED)?.let { name -> LockReason.values().firstOrNull { it.name == name } }
-        if (landed != null) {
-            // Dibawa ke depan oleh RemoteKeyService karena gerbang jam tayang ditutup.
-            updateLanding()
-            if (config.announcements) announce(getString(landingAnnouncement(landed)), landingClip(landed))
-        } else {
+            intent.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) -> openAndroidSettings()
+            // Dibawa ke depan oleh RemoteKeyService: TV baru dinyalakan, atau waktu nonton anak habis.
+            intent.getBooleanExtra(EXTRA_CHOOSE_VIEWER, false) || intent.getBooleanExtra(EXTRA_LOCKED, false) ->
+                updateGate()
             // Tombol Home ditekan saat sudah di launcher.
-            goToTop()
+            else -> goToTop()
         }
     }
 
@@ -247,47 +290,175 @@ class MainActivity : Activity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() = goToTop()
 
+    override fun onUserInteraction() {
+        lastInteraction = SystemClock.elapsedRealtime()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Tombol pertama hanya menutup screensaver, tidak ikut membuka aplikasi.
+        if (saverView.visibility == View.VISIBLE) {
+            if (event.action == KeyEvent.ACTION_UP) hideSaver()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_MENU) {
-            val item = currentFocus?.tag as? BoardItem
-            if (item != null) showRowMenu(item) else showLauncherMenu()
+        if (keyCode == KeyEvent.KEYCODE_MENU && !gateShown()) {
+            val item = currentFocus?.tag as? HomeItem
+            if (item != null) showTileMenu(item) else showLauncherMenu()
             return true
         }
         return super.onKeyDown(keyCode, event)
     }
 
+    private fun showSaver() {
+        if (saverView.visibility == View.VISIBLE) return
+        saverView.visibility = View.VISIBLE
+        // Ikon cuaca tertutup screensaver; animasinya tidak perlu jalan di belakang.
+        weatherIcon.animated = false
+        boardSaver.start()
+    }
+
+    private fun hideSaver() {
+        lastInteraction = SystemClock.elapsedRealtime()
+        if (saverView.visibility != View.VISIBLE) return
+        saverView.visibility = View.GONE
+        boardSaver.stop()
+        weatherIcon.animated = true
+    }
+
+    /**
+     * Foto latar pilihan sendiri, dikirim ke files/latar.jpg dengan scripts/kirim-latar.sh. Foto pribadi
+     * sengaja tidak dimasukkan ke APK karena repo ini publik. Tanpa foto, latar gradasi yang dipakai.
+     */
+    private fun loadPhoto() {
+        val file = File(getExternalFilesDir(null) ?: filesDir, PHOTO_FILE)
+        val stamp = if (file.isFile) "${file.length()}-${file.lastModified()}" else null
+        if (stamp == photoStamp) return
+        photoStamp = stamp
+        if (stamp == null) {
+            showPhoto(null)
+            return
+        }
+        val screen = resources.displayMetrics
+        appLoader.execute {
+            val bitmap = decodePhoto(file, screen.widthPixels, screen.heightPixels)
+            runOnUiThread { if (!isDestroyed) showPhoto(bitmap) }
+        }
+    }
+
+    private fun showPhoto(bitmap: Bitmap?) {
+        photo.setImageBitmap(bitmap)
+        val visibility = if (bitmap != null) View.VISIBLE else View.GONE
+        photo.visibility = visibility
+        photoScrim.visibility = visibility
+        // Di atas foto, kartu kacanya lebih gelap; pilihan penonton memakai foto yang sama, lebih redup.
+        val card = if (bitmap != null) R.drawable.glass_card_dark else R.drawable.glass_card
+        findViewById<View>(R.id.weather_card).setBackgroundResource(card)
+        findViewById<View>(R.id.flights_card).setBackgroundResource(card)
+        whoScreen.setBackgroundResource(if (bitmap != null) R.color.who_scrim else R.drawable.home_bg)
+    }
+
     private fun updateClock() {
         val now = Date()
-        clock.setText(clockFormat.format(now))
-        date.setText(dateFormat.format(now))
+        clock.text = clockFormat.format(now)
+        date.text = dateFormat.format(now)
         updatePrayer()
-        updateFlightLeft()
-        updateLanding()
+        updateGate()
     }
 
-    /** Setelah gerbang dibuka, dikunci, atau aturannya diubah: header dan layar mendarat langsung menyesuaikan. */
-    private fun updateParental() {
-        updateFlightLeft()
-        updateLanding()
-    }
-
-    /** Sisa waktu terbang anak di bawah jadwal sholat, atau sampai kapan gerbang dibuka orang tua. */
-    private fun updateFlightLeft() {
+    /**
+     * Pilihan penonton (belum dipilih sejak TV dinyalakan) atau layar terkunci (waktu nonton anak habis)
+     * menutupi layar utama; tile di belakangnya tidak bisa difokus.
+     */
+    private fun updateGate() {
         val rules = config.parental
-        val until = rules?.let { Parental.unlockedUntil(this) } ?: 0L
-        val left = rules?.let { Parental.minutesUntilLanding(this, it) }
-        val text = when {
-            rules == null -> null
-            until > 0 -> getString(R.string.flight_unlocked, clockText(until))
-            left == null -> null
-            left < 60 -> getString(R.string.flight_left_minutes, left)
-            else -> getString(R.string.flight_left_hours, left / 60, left % 60)
+        val choosing = rules != null && Viewers.current(this) == Viewer.NONE
+        val reason = if (rules != null && !choosing) Parental.lockReason(this, rules) else null
+
+        if (choosing) {
+            whoChildHint.text = rules?.limitMinutes?.takeIf { it > 0 }
+                ?.let { getString(R.string.who_child_hint, minutesText(it)) }
+                ?: getString(R.string.who_child_hint_free)
         }
-        flightLeft.text = text
-        flightLeft.visibility = if (text == null) View.GONE else View.VISIBLE
+        if (reason != null && rules != null) {
+            lockIcon.setImageResource(if (reason == LockReason.BEDTIME) R.drawable.ic_moon else R.drawable.ic_hourglass)
+            lockTitle.setText(if (reason == LockReason.BEDTIME) R.string.lock_bedtime_title else R.string.lock_limit_title)
+            lockMessage.text = if (reason == LockReason.BEDTIME) {
+                getString(R.string.lock_bedtime_message, clockFormat.format(Date(Parental.nextWakeup(rules))))
+            } else {
+                getString(R.string.lock_limit_message, minutesText(rules.limitMinutes))
+            }
+        }
+        val wasShown = gateShown()
+        setOverlay(whoScreen, choosing, whoChild)
+        setOverlay(lockScreen, !choosing && reason != null, lockContinue)
+        val shown = gateShown()
+        // Pilihan penonton hanya menampilkan foto latar di belakangnya, tanpa jam dan tile.
+        scroll.visibility = if (whoScreen.visibility == View.VISIBLE) View.INVISIBLE else View.VISIBLE
+        homeContent.descendantFocusability =
+            if (shown) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
+        if (wasShown && !shown) goToTop()
+        updateStatus()
     }
 
-    /** Waktu sholat berikutnya di header papan. Pengumuman dan azannya diurus [PrayerCall]. */
+    private fun gateShown() = whoScreen.visibility == View.VISIBLE || lockScreen.visibility == View.VISIBLE
+
+    private fun setOverlay(overlay: View, show: Boolean, focus: View) {
+        if (show && overlay.visibility != View.VISIBLE) {
+            overlay.visibility = View.VISIBLE
+            focus.requestFocus()
+        } else if (!show && overlay.visibility == View.VISIBLE) {
+            overlay.visibility = View.GONE
+        }
+    }
+
+    /** Orang tua masuk dengan PIN dan bebas sampai TV dimatikan. */
+    private fun chooseParent() {
+        val rules = config.parental ?: return
+        askParentPin(rules) {
+            Viewers.set(this, Viewer.PARENT)
+            toast(R.string.viewer_parent_on)
+            updateGate()
+        }
+    }
+
+    /** Siapa yang menonton dan sisa waktunya, di bawah jadwal sholat. */
+    private fun updateStatus() {
+        val rules = config.parental
+        val viewer = Viewers.current(this)
+        if (rules == null || viewer == Viewer.NONE) {
+            viewerChip.visibility = View.GONE
+            timeLeft.visibility = View.GONE
+            return
+        }
+        val parent = viewer == Viewer.PARENT
+        viewerChip.text = getString(if (parent) R.string.viewer_parent else R.string.viewer_child)
+        val size = (16 * resources.displayMetrics.density).toInt()
+        viewerChip.setCompoundDrawablesRelative(
+            getDrawable(if (parent) R.drawable.ic_person else R.drawable.ic_face)?.apply { setBounds(0, 0, size, size) },
+            null, null, null,
+        )
+        viewerChip.visibility = View.VISIBLE
+
+        val until = Parental.unlockedUntil(this)
+        val left = Parental.minutesUntilLock(this, rules)
+        val text = when {
+            parent -> getString(R.string.time_parent)
+            until > 0 -> getString(R.string.time_unlocked, clockFormat.format(Date(until)))
+            left == null -> null
+            left < 60 -> getString(R.string.time_left_minutes, left)
+            else -> getString(R.string.time_left_hours, left / 60, left % 60)
+        }
+        timeLeft.text = text
+        timeLeft.visibility = if (text == null) View.GONE else View.VISIBLE
+    }
+
+    private fun minutesText(minutes: Int): String =
+        if (minutes % 60 == 0) getString(R.string.unlock_hours, minutes / 60) else getString(R.string.unlock_minutes, minutes)
+
+    /** Waktu sholat berikutnya di bagian atas. Azannya diurus [PrayerCall]. */
     private fun updatePrayer() {
         if (!config.prayerEnabled) {
             prayerView.visibility = View.GONE
@@ -312,7 +483,7 @@ class MainActivity : Activity() {
         prayerView.text = SpannableStringBuilder(head).apply {
             val start = length
             append(tail)
-            setSpan(ForegroundColorSpan(colorOf(R.color.dim)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(colorOf(R.color.text_secondary)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
@@ -327,56 +498,8 @@ class MainActivity : Activity() {
             .show()
     }
 
-    /** Layar "mendarat" menutupi papan selama gerbang jam tayang tertutup. */
-    private fun updateLanding() {
-        val rules = config.parental
-        val reason = rules?.let { Parental.lockReason(this, it) }
-        if (rules == null || reason == null) {
-            if (landing.visibility == View.VISIBLE) {
-                landing.visibility = View.GONE
-                boardContent.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-                goToTop()
-            }
-            return
-        }
-        val reopens = clockFormat.format(Date(Parental.reopensAt(this, rules, reason)))
-        landingTitle.setText(getString(landingTitle(reason)))
-        landingMessage.text = getString(landingMessage(reason), reopens)
-        if (landing.visibility != View.VISIBLE) {
-            landing.visibility = View.VISIBLE
-            // Baris papan di belakang tidak boleh terjangkau remote.
-            boardContent.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            landingUnlock.requestFocus()
-        }
-    }
-
-    private fun landingTitle(reason: LockReason) = when (reason) {
-        LockReason.BREAK -> R.string.landing_break_title
-        LockReason.DAILY -> R.string.landing_daily_title
-        LockReason.BEDTIME -> R.string.landing_bedtime_title
-    }
-
-    private fun landingMessage(reason: LockReason) = when (reason) {
-        LockReason.BREAK -> R.string.landing_break_message
-        LockReason.DAILY -> R.string.landing_daily_message
-        LockReason.BEDTIME -> R.string.landing_bedtime_message
-    }
-
-    private fun landingAnnouncement(reason: LockReason) = when (reason) {
-        LockReason.BREAK -> R.string.announce_break
-        LockReason.DAILY -> R.string.announce_daily
-        LockReason.BEDTIME -> R.string.announce_bedtime
-    }
-
-    /** Nama rekaman di suara/NASKAH-REKAMAN.md. */
-    private fun landingClip(reason: LockReason) = when (reason) {
-        LockReason.BREAK -> "mendarat"
-        LockReason.DAILY -> "jatah_habis"
-        LockReason.BEDTIME -> "waktu_tidur"
-    }
-
     /**
-     * config.json dibaca ulang tiap papan dibuka, karena kirim-config.sh sengaja tidak
+     * config.json dibaca ulang tiap layar utama dibuka, karena kirim-config.sh sengaja tidak
      * menutup paksa Ringan (itu ikut mematikan layanan aksesibilitasnya).
      */
     private fun reloadConfig() = applyConfig(RinganConfig.load(this))
@@ -387,15 +510,7 @@ class MainActivity : Activity() {
             loaded.prayerIhtiyat != config.prayerIhtiyat
         config = loaded
         if (prayerChanged) prayerDay = null
-        if (announcer == null && (config.announcements || config.parental != null)) {
-            announcer = Announcer(this)
-        }
         if (karaokeChanged && apps != null) render()
-    }
-
-    private fun announce(text: String, clip: String? = null, onDone: (() -> Unit)? = null) {
-        val voice = announcer ?: Announcer(this).also { announcer = it }
-        voice.announce(text, clip, onDone = onDone)
     }
 
     private fun loadApps() {
@@ -404,158 +519,176 @@ class MainActivity : Activity() {
             val loaded = AppLoader.load(applicationContext)
             mainHandler.post {
                 if (token == loadToken && !isDestroyed) {
-                    val firstLoad = apps == null
                     apps = loaded
-                    render(intro = firstLoad)
+                    render()
                 }
             }
         }
     }
 
-    private fun boardItems(): List<BoardItem> {
+    private fun homeItems(): List<HomeItem> {
         val installed = apps.orEmpty().associateBy { it.packageName }
         val items = prefs.board.mapNotNull { key ->
             val karaoke = LauncherPrefs.karaokeIndex(key)
             when {
-                karaoke != null -> BoardItem.Karaoke(karaoke).takeIf { karaoke < config.karaoke.size }
-                else -> installed[key]?.let { BoardItem.App(it) }
+                karaoke != null -> HomeItem.Karaoke(karaoke).takeIf { karaoke < config.karaoke.size }
+                else -> installed[key]?.let { HomeItem.App(it) }
             }
         }
-        return items + BoardItem.AllApps
+        return items + HomeItem.AllApps + HomeItem.Menu
     }
 
-    private fun render(focusKey: String? = (currentFocus?.tag as? BoardItem)?.key, intro: Boolean = false) {
+    /** Tile disusun lima per baris; tile yang difokus sebelumnya tetap difokus. */
+    private fun render(focusKey: String? = (currentFocus?.tag as? HomeItem)?.key) {
         renderedBoard = prefs.board
         rows.removeAllViews()
-        boardItems().forEachIndexed { index, item ->
-            val row = layoutInflater.inflate(R.layout.item_board_row, rows, false)
-            val icon = row.findViewById<ImageView>(R.id.icon)
-            val name = row.findViewById<FlapView>(R.id.name)
-            val gate = row.findViewById<FlapView>(R.id.gate)
-            val status = row.findViewById<FlapView>(R.id.status)
-
-            icon.clipToOutline = true
-            when (item) {
-                is BoardItem.App -> icon.setImageDrawable(item.app.icon)
-                is BoardItem.Karaoke -> icon.setImageResource(KARAOKE_ICONS[item.index % KARAOKE_ICONS.size])
-                BoardItem.AllApps -> icon.setImageResource(R.drawable.ic_board_all)
+        val gap = resources.getDimensionPixelSize(R.dimen.home_tile_gap)
+        var row: LinearLayout? = null
+        homeItems().forEachIndexed { index, item ->
+            val column = index % COLUMNS
+            val current = row.takeIf { column > 0 } ?: LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                clipChildren = false
+                clipToPadding = false
+                rows.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { if (index > 0) topMargin = gap / 2 })
             }
-            if (intro) {
-                // Nama tujuan berbalik satu per satu saat launcher pertama dibuka.
-                name.postDelayed({ name.setText(label(item)) }, index * INTRO_STAGGER_MS)
-            } else {
-                name.setText(label(item), animate = false)
-            }
-            gate.setText(gateCode(index), animate = false)
-            status.setText(statusFor(item), animate = false)
-
-            row.tag = item
-            row.contentDescription = label(item)
-            row.setOnClickListener { open(item) }
-            row.setOnLongClickListener {
-                showRowMenu(item)
-                true
-            }
-            row.setOnFocusChangeListener { _, hasFocus ->
-                status.textColor = colorOf(if (hasFocus) R.color.amber else R.color.dim)
-                status.setText(if (hasFocus) focusedStatus(item) else statusFor(item))
-            }
-            rows.addView(row)
+            row = current
+            val tile = layoutInflater.inflate(R.layout.item_home_tile, current, false)
+            bindTile(tile, item)
+            current.addView(tile, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { if (column > 0) marginStart = gap })
         }
-
-        val target = focusKey?.let { key -> rowViews().firstOrNull { (it.tag as BoardItem).key == key } }
-        (target ?: rows.getChildAt(0))?.requestFocus()
+        if (gateShown()) return
+        val target = focusKey?.let { key -> cards().firstOrNull { (it.tag as HomeItem).key == key } }
+        (target ?: cards().firstOrNull())?.requestFocus()
     }
 
-    private fun rowViews(): List<View> = (0 until rows.childCount).map { rows.getChildAt(it) }
-
-    private fun refreshStatuses() {
-        for (row in rowViews()) {
-            if (!row.hasFocus()) row.findViewById<FlapView>(R.id.status).setText(statusFor(row.tag as BoardItem))
+    private fun bindTile(tile: View, item: HomeItem) {
+        val card = tile.findViewById<View>(R.id.tile_card)
+        val banner = tile.findViewById<ImageView>(R.id.tile_banner)
+        val icon = tile.findViewById<ImageView>(R.id.tile_icon)
+        val caption = tile.findViewById<TextView>(R.id.tile_caption)
+        val name = tile.findViewById<TextView>(R.id.tile_label)
+        // Kartu bersudut membulat; banner aplikasi ikut terpotong di sudutnya.
+        card.clipToOutline = true
+        name.text = label(item)
+        val showCaption = { text: String ->
+            caption.text = text
+            caption.visibility = View.VISIBLE
+            // Namanya sudah tertulis di dalam kartu; nama di bawah kartu tidak perlu ikut muncul.
+            name.visibility = View.INVISIBLE
         }
-    }
-
-    private fun label(item: BoardItem): String = when (item) {
-        is BoardItem.App -> item.app.label
-        is BoardItem.Karaoke -> config.karaoke[item.index].name
-        BoardItem.AllApps -> getString(R.string.all_apps_row)
-    }
-
-    /** A1, A2, A3, B1, ... hanya hiasan ala gerbang bandara. */
-    private fun gateCode(index: Int) = "${'A' + index / 3}${index % 3 + 1}"
-
-    private fun focusedStatus(item: BoardItem) =
-        getString(if (item is BoardItem.AllApps) R.string.status_view else R.string.status_boarding)
-
-    /** Kapan terakhir dibuka dari launcher: jam hari ini, KEMARIN, nama hari, atau tanggal. */
-    private fun statusFor(item: BoardItem): String {
-        if (item is BoardItem.AllApps) return ""
-        val opened = prefs.lastOpened(item.key)
-        if (opened == 0L) return "-"
-        val then = Date(opened)
-        val days = ((startOfDay(System.currentTimeMillis()) - startOfDay(opened)) / DAY_MS).toInt()
-        return when {
-            days <= 0 -> clockFormat.format(then)
-            days == 1 -> getString(R.string.status_yesterday)
-            days < 7 -> dayFormat.format(then)
-            else -> shortDateFormat.format(then)
-        }
-    }
-
-    private fun startOfDay(millis: Long): Long = Calendar.getInstance().run {
-        timeInMillis = millis
-        set(Calendar.HOUR_OF_DAY, 0)
-        set(Calendar.MINUTE, 0)
-        set(Calendar.SECOND, 0)
-        set(Calendar.MILLISECOND, 0)
-        timeInMillis
-    }
-
-    private fun open(item: BoardItem) {
-        if (item is BoardItem.AllApps) {
-            startActivity(Intent(this, AllAppsActivity::class.java))
-            return
-        }
-        if (announcing) return
-        withParentalUnlock {
-            val go = {
-                when (item) {
-                    is BoardItem.App -> launchApp(item.app)
-                    is BoardItem.Karaoke -> openKaraoke(config.karaoke[item.index].query, item.key)
-                    BoardItem.AllApps -> Unit
+        when (item) {
+            is HomeItem.App -> {
+                val art = item.app.banner
+                if (art != null) {
+                    banner.setImageDrawable(art)
+                    banner.visibility = View.VISIBLE
+                } else {
+                    icon.setImageDrawable(item.app.icon)
+                    icon.visibility = View.VISIBLE
                 }
             }
-            if (!config.announcements) {
-                go()
-                return@withParentalUnlock
+            is HomeItem.Karaoke -> {
+                card.setBackgroundResource(KARAOKE_TILES[item.index % KARAOKE_TILES.size])
+                icon.setImageResource(R.drawable.ic_mic)
+                icon.visibility = View.VISIBLE
+                showCaption(label(item))
             }
-            val gate = gateCode(rowViews().indexOfFirst { (it.tag as BoardItem).key == item.key }.coerceAtLeast(0))
-            announcing = true
-            // Rekaman tidak menyebut gerbang, karena nomornya berubah kalau urutan papan diubah.
-            announce(getString(R.string.announce_boarding, label(item), gate), Announcer.clipName("naik_", label(item))) {
-                announcing = false
-                go()
+            HomeItem.AllApps, HomeItem.Menu -> {
+                card.setBackgroundResource(R.drawable.tile_special)
+                icon.setImageResource(if (item == HomeItem.Menu) R.drawable.ic_settings else R.drawable.ic_apps)
+                icon.visibility = View.VISIBLE
+                showCaption(label(item))
             }
+        }
+        card.tag = item
+        card.contentDescription = label(item)
+        card.setOnClickListener { open(item) }
+        card.setOnLongClickListener {
+            showTileMenu(item)
+            true
+        }
+        val lift = resources.getDimension(R.dimen.focus_lift)
+        card.setOnFocusChangeListener { view, hasFocus ->
+            view.animate()
+                .scaleX(if (hasFocus) FOCUS_SCALE else 1f)
+                .scaleY(if (hasFocus) FOCUS_SCALE else 1f)
+                .translationZ(if (hasFocus) lift else 0f)
+                .setDuration(FOCUS_ANIM_MS)
+                .start()
+            name.animate().alpha(if (hasFocus) 1f else 0f).setDuration(FOCUS_ANIM_MS).start()
+            if (hasFocus) reveal(tile)
         }
     }
 
-    private fun showRowMenu(item: BoardItem) {
-        if (item is BoardItem.AllApps) {
+    /**
+     * ScrollView hanya menggulir sampai kartunya terlihat, padahal nama tile ada di bawah kartu. Baris
+     * pertama memperlihatkan seluruh bagian atas; baris lain digulir sampai namanya ikut terlihat.
+     */
+    private fun reveal(tile: View) {
+        if (tile.parent === rows.getChildAt(0)) {
+            scroll.smoothScrollTo(0, 0)
+            return
+        }
+        val rect = Rect(0, 0, tile.width, tile.height)
+        scroll.offsetDescendantRectToMyCoords(tile, rect)
+        val overflow = rect.bottom + homeContent.paddingBottom - scroll.scrollY - scroll.height
+        if (overflow > 0) scroll.smoothScrollBy(0, overflow)
+    }
+
+    /** Membesar saat difokus, untuk avatar di pilihan penonton. */
+    private fun liftOnFocus(target: View, grow: View) {
+        target.setOnFocusChangeListener { _, hasFocus ->
+            grow.animate()
+                .scaleX(if (hasFocus) AVATAR_SCALE else 1f)
+                .scaleY(if (hasFocus) AVATAR_SCALE else 1f)
+                .alpha(if (hasFocus) 1f else AVATAR_DIM)
+                .setDuration(FOCUS_ANIM_MS)
+                .start()
+        }
+        grow.alpha = AVATAR_DIM
+    }
+
+    private fun cards(): List<View> = (0 until rows.childCount).flatMap { r ->
+        val row = rows.getChildAt(r) as ViewGroup
+        (0 until row.childCount).map { row.getChildAt(it).findViewById<View>(R.id.tile_card) }
+    }
+
+    private fun label(item: HomeItem): String = when (item) {
+        is HomeItem.App -> item.app.label
+        is HomeItem.Karaoke -> config.karaoke[item.index].name
+        HomeItem.AllApps -> getString(R.string.all_apps_tile)
+        HomeItem.Menu -> getString(R.string.menu_tile)
+    }
+
+    private fun open(item: HomeItem) {
+        when (item) {
+            HomeItem.AllApps -> startActivity(Intent(this, AllAppsActivity::class.java))
+            HomeItem.Menu -> showLauncherMenu()
+            is HomeItem.App -> withParentalUnlock { launchApp(item.app) }
+            is HomeItem.Karaoke -> withParentalUnlock { openKaraoke(config.karaoke[item.index].query, item.key) }
+        }
+    }
+
+    private fun showTileMenu(item: HomeItem) {
+        if (item == HomeItem.AllApps || item == HomeItem.Menu) {
             showLauncherMenu()
             return
         }
         // Simpan hanya yang tampil, supaya paket yang sudah dicopot tidak mengganggu urutan.
-        val board = boardItems().filter { it !is BoardItem.AllApps }.map { it.key }.toMutableList()
+        val board = homeItems().filter { it is HomeItem.App || it is HomeItem.Karaoke }.map { it.key }.toMutableList()
         val index = board.indexOf(item.key)
         val actions = mutableListOf<Pair<Int, () -> Unit>>()
-        if (index > 0) actions += R.string.move_up to { moveRow(board, index, index - 1) }
-        if (index in 0 until board.lastIndex) actions += R.string.move_down to { moveRow(board, index, index + 1) }
+        if (index > 0) actions += R.string.move_left to { moveTile(board, index, index - 1) }
+        if (index in 0 until board.lastIndex) actions += R.string.move_right to { moveTile(board, index, index + 1) }
         actions += R.string.remove_from_board to {
             board.removeAt(index)
             prefs.board = board
             render(focusKey = board.getOrNull(index) ?: board.lastOrNull())
         }
-        if (item is BoardItem.App) actions += R.string.app_info to { openAppInfo(item.app.packageName) }
+        if (item is HomeItem.App) actions += R.string.app_info to { openAppInfo(item.app.packageName) }
 
         AlertDialog.Builder(this)
             .setTitle(label(item))
@@ -563,61 +696,48 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun moveRow(board: MutableList<String>, from: Int, to: Int) {
+    private fun moveTile(board: MutableList<String>, from: Int, to: Int) {
         board.add(to, board.removeAt(from))
         prefs.board = board
         render()
     }
 
     private fun showLauncherMenu() {
-        val actions = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.all_apps) to { startActivity(Intent(this, AllAppsActivity::class.java)) },
-            getString(R.string.android_settings) to { openAndroidSettings() },
-        )
-        config.parental?.let { rules ->
-            val until = Parental.unlockedUntil(this)
-            if (until > 0) {
-                actions += getString(R.string.parental_relock_menu, clockText(until)) to {
-                    Parental.relock(this)
-                    toast(R.string.parental_relocked)
-                    updateParental()
-                }
-            } else {
-                actions += getString(R.string.parental_unlock_menu) to { unlockWithPin(rules) { updateParental() } }
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        config.parental?.let {
+            actions += getString(R.string.menu_switch_viewer) to {
+                Viewers.set(this, Viewer.NONE)
+                updateGate()
             }
         }
         actions += getString(R.string.parent_settings_menu) to {
             ParentSettings.open(this) {
                 reloadConfig()
-                updateParental()
+                updateGate()
             }
         }
         if (config.prayerEnabled) {
             actions += getString(R.string.prayer_schedule) to { showPrayerSchedule() }
-            if (config.prayerReminder || config.azan) {
-                actions += getString(R.string.azan_test_menu) to { PrayerCall.test(this, config) }
-            }
+            actions += getString(R.string.azan_test_menu) to { PrayerCall.test(this, config) }
         }
-        val labels = actions.map { it.first }.toMutableList()
-        val extra = mutableListOf<() -> Unit>()
+        actions += getString(R.string.all_apps) to { startActivity(Intent(this, AllAppsActivity::class.java)) }
+        actions += getString(R.string.android_settings) to { openAndroidSettings() }
         config.karaoke.forEachIndexed { index, channel ->
             val key = LauncherPrefs.karaokeKey(index)
             if (key !in prefs.board) {
-                labels += getString(R.string.add_karaoke, channel.name)
-                extra += {
+                actions += getString(R.string.add_karaoke, channel.name) to {
                     prefs.board = prefs.board + key
                     render(focusKey = key)
                 }
             }
         }
-        val all = actions.map { it.second } + extra
-        // Baris informasi (jam tayang, FlightAware); memilihnya hanya menutup menu.
-        config.parental?.let { labels += getString(R.string.parental_usage, Parental.usedTodayMinutes(this, it)) }
-        // Baris informasi pemakaian FlightAware; memilihnya hanya menutup menu.
+        val labels = actions.map { it.first }.toMutableList()
+        // Baris informasi (nonton anak, FlightAware); memilihnya hanya menutup menu.
+        config.parental?.let { labels += getString(R.string.child_usage, Parental.usedTodayMinutes(this, it)) }
         flightAwareUsage()?.let { labels += it }
         AlertDialog.Builder(this)
             .setTitle(R.string.app_name)
-            .setItems(labels.toTypedArray()) { _, which -> all.getOrNull(which)?.invoke() }
+            .setItems(labels.toTypedArray()) { _, which -> actions.getOrNull(which)?.second?.invoke() }
             .show()
     }
 
@@ -650,8 +770,9 @@ class MainActivity : Activity() {
     }
 
     private fun goToTop() {
+        if (gateShown()) return
         scroll.smoothScrollTo(0, 0)
-        rows.getChildAt(0)?.requestFocus()
+        cards().firstOrNull()?.requestFocus()
     }
 
     private fun refreshOnlineInfo() {
@@ -670,6 +791,7 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@post
                 applyConfig(loaded)
                 flights = boards
+                BoardData.flights = boards
                 flightsLive = live
                 airlineLogos = logos
                 showFlights()
@@ -681,6 +803,7 @@ class MainActivity : Activity() {
                 if (isDestroyed) return@post
                 if (newWeather != null) {
                     weather = newWeather
+                    BoardData.weather = newWeather
                     weatherFetchedAt = SystemClock.elapsedRealtime()
                 }
                 if (needWeather || newWeather != null) showWeather()
@@ -772,7 +895,7 @@ class MainActivity : Activity() {
     /**
      * Jalankan di thread latar. Status langsung FlightAware, diambil paling sering tiap
      * flightAwareRefreshMinutes dan berhenti begitu biaya bulan ini mencapai flightAwareBudgetUsd.
-     * Null kalau datanya belum ada atau sudah terlalu lama; papan lalu menampilkan keterangan,
+     * Null kalau datanya belum ada atau sudah terlalu lama; kartu lalu menampilkan keterangan,
      * bukan jadwal dari penyedia lain.
      */
     private fun loadLiveFlights(config: RinganConfig): FlightBoards? {
@@ -843,14 +966,13 @@ class MainActivity : Activity() {
         val rows = list.orEmpty()
         while (flightsRows.childCount > rows.size) flightsRows.removeViewAt(flightsRows.childCount - 1)
         while (flightsRows.childCount < rows.size) {
-            flightsRows.addView(layoutInflater.inflate(R.layout.item_flight_row, flightsRows, false))
+            flightsRows.addView(layoutInflater.inflate(R.layout.item_shelf_flight, flightsRows, false))
         }
-        // Baris dipakai ulang, jadi jam yang berubah ikut berbalik seperti papan sungguhan.
         rows.forEachIndexed { index, flight ->
             val row = flightsRows.getChildAt(index)
-            row.findViewById<FlapView>(R.id.time).setText(flight.time)
+            row.findViewById<TextView>(R.id.time).text = flight.time
             row.findViewById<TextView>(R.id.city).text = flight.city
-            // Tanpa logo, kode maskapai tampil di kotaknya dan namanya ikut di baris kedua.
+            // Tanpa logo, kode maskapai tampil di kotaknya dan namanya ikut di samping nomor.
             val logo = airlineLogos[flight.airlineCode]
             row.findViewById<ImageView>(R.id.logo).apply {
                 setImageBitmap(logo)
@@ -861,8 +983,7 @@ class MainActivity : Activity() {
                 text = flight.airlineCode.ifEmpty { "?" }
                 visibility = if (logo == null) View.VISIBLE else View.GONE
             }
-            row.findViewById<TextView>(R.id.flight).text =
-                if (logo == null && flight.airlineName.isNotEmpty()) "${flight.number} · ${flight.airlineName}" else flight.number
+            row.findViewById<TextView>(R.id.flight).text = flight.number
             row.findViewById<TextView>(R.id.status).apply {
                 text = flight.status
                 visibility = if (flight.status == null) View.GONE else View.VISIBLE
@@ -872,22 +993,32 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        /** Diisi RemoteKeyService saat membawa papan ke depan karena gerbang jam tayang ditutup. */
-        const val EXTRA_LANDED = "id.ringan.launcher.LANDED"
+        /** Dari RemoteKeyService: waktu nonton anak habis saat sedang menonton. */
+        const val EXTRA_LOCKED = "id.ringan.launcher.LOCKED"
+        /** Dari RemoteKeyService: TV baru dinyalakan, tanyakan siapa yang menonton. */
+        const val EXTRA_CHOOSE_VIEWER = "id.ringan.launcher.CHOOSE_VIEWER"
         /** Dari RemoteKeyService: Setelan Android dibuka tanpa PIN, minta PIN lalu buka lagi. */
         const val EXTRA_OPEN_SETTINGS = "id.ringan.launcher.OPEN_SETTINGS"
+        /** Dari Pengaturan orang tua: tampilkan screensaver sekarang. */
+        const val EXTRA_SHOW_SAVER = "id.ringan.launcher.SHOW_SAVER"
 
-        private val KARAOKE_ICONS = intArrayOf(
-            R.drawable.ic_board_karaoke,
-            R.drawable.ic_board_karaoke_2,
-            R.drawable.ic_board_karaoke_3,
+        private val KARAOKE_TILES = intArrayOf(
+            R.drawable.tile_karaoke_1,
+            R.drawable.tile_karaoke_2,
+            R.drawable.tile_karaoke_3,
         )
         private const val ALL_APPS_KEY = "ringan:all-apps"
-        private const val INTRO_STAGGER_MS = 120L
-        private const val BOARD_REFRESH_MS = 30_000L
+        private const val MENU_KEY = "ringan:menu"
+        private const val COLUMNS = 5
+        private const val FOCUS_SCALE = 1.12f
+        private const val AVATAR_SCALE = 1.12f
+        private const val AVATAR_DIM = 0.6f
+        private const val FOCUS_ANIM_MS = 150L
+        private const val IDLE_CHECK_MS = 30_000L
+        private const val REFRESH_MS = 30_000L
         private const val WEATHER_REFRESH_MS = 30 * 60_000L
-        private const val DAY_MS = 24 * 60 * 60_000L
-        private const val MAX_FLIGHTS = 4
+        private const val MAX_FLIGHTS = 3
+        private const val PHOTO_FILE = "latar.jpg"
         private const val FLIGHTS_CACHE = "flights-cache.json"
         private const val LIVE_CACHE = "flights-live-cache.json"
         /** Cache lama yang hanya berisi keberangkatan dianggap kedaluwarsa. */
@@ -896,4 +1027,34 @@ class MainActivity : Activity() {
         // Permintaan yang gagal tidak memotong kuota, jadi cukup diberi jeda singkat.
         private const val FLIGHTS_RETRY_MS = 5 * 60_000L
     }
+}
+
+/**
+ * Foto latar diperkecil secukupnya untuk layar (RGB_565, setengah memori ARGB) dan diputar sesuai
+ * EXIF, karena foto ponsel sering disimpan miring dengan tanda putar saja. ExifInterface bawaan Android
+ * cukup untuk membaca tanda putar, jadi tidak perlu library AndroidX.
+ */
+@SuppressLint("ExifInterface")
+private fun decodePhoto(file: File, width: Int, height: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= width && bounds.outHeight / (sample * 2) >= height) sample *= 2
+    val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply {
+        inSampleSize = sample
+        inPreferredConfig = Bitmap.Config.RGB_565
+    }) ?: return null
+    val degrees = try {
+        when (ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+    } catch (e: IOException) {
+        0f
+    }
+    if (degrees == 0f) return bitmap
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
 }

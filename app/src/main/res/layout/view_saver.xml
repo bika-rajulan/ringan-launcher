@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Screensaver Ringan, dipakai layar utama saat diam dan oleh BoardDream (screensaver sistem).
+     Muat di 540dp (TV 720p); isinya digeser sedikit tiap menit oleh BoardSaver. -->
+<!-- Induk FrameLayout perlu: latar hitam memenuhi layar, sementara isinya di tengah dan digeser. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/saver_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black"
+    tools:ignore="Overdraw">
+
+    <LinearLayout
+        android:id="@+id/saver_content"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        tools:ignore="UselessParent">
+
+        <TextView
+            android:id="@+id/saver_clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-thin"
+            android:includeFontPadding="false"
+            android:textColor="@color/text_primary"
+            android:textSize="150sp" />
+
+        <TextView
+            android:id="@+id/saver_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:fontFamily="sans-serif-light"
+            android:textColor="@color/text_secondary"
+            android:textSize="26sp" />
+
+        <LinearLayout
+            android:id="@+id/saver_info"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <id.ringan.launcher.WeatherView
+                android:id="@+id/saver_weather_icon"
+                android:layout_width="44dp"
+                android:layout_height="44dp" />
+
+            <TextView
+                android:id="@+id/saver_weather"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:fontFamily="sans-serif-condensed"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp" />
+
+            <TextView
+                android:id="@+id/saver_prayer"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="32dp"
+                android:drawableStart="@drawable/ic_prayer"
+                android:drawablePadding="8dp"
+                android:fontFamily="sans-serif-condensed"
+                android:gravity="center_vertical"
+                android:textColor="@color/accent"
+                android:textSize="20sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/saver_flights"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/saver_flights_title"
+                style="@style/Heading"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/saver_flight_1"
+                style="@style/SaverFlight"
+                android:layout_marginTop="6dp" />
+
+            <TextView
+                android:id="@+id/saver_flight_2"
+                style="@style/SaverFlight" />
+
+            <TextView
+                android:id="@+id/saver_flight_3"
+                style="@style/SaverFlight" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

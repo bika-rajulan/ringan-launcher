@@ -8,8 +8,8 @@
 
     <TextView
         android:id="@+id/hour"
-        style="@style/BoardSmall"
-        android:textColor="@color/dim"
+        style="@style/SmallText"
+        android:textColor="@color/text_tertiary"
         android:textSize="11sp" />
 
     <id.ringan.launcher.WeatherView
@@ -20,7 +20,7 @@
 
     <TextView
         android:id="@+id/hour_temp"
-        style="@style/BoardSmall"
-        android:textColor="@color/flap_text"
+        style="@style/SmallText"
+        android:textColor="@color/text_primary"
         android:textSize="12sp" />
 </LinearLayout>

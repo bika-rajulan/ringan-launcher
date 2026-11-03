@@ -40,7 +40,7 @@ class AllAppsActivity : Activity() {
     /** Kartu diperlebar dari tile_min_w supaya kolom tepat memenuhi lebar layar. */
     private val gridSize by lazy {
         val available = resources.displayMetrics.widthPixels - 2 * resources.getDimensionPixelSize(R.dimen.edge_h)
-        val chrome = 2 * (resources.getDimensionPixelSize(R.dimen.tile_gap) + resources.getDimensionPixelSize(R.dimen.focus_ring_pad))
+        val chrome = 2 * resources.getDimensionPixelSize(R.dimen.tile_gap)
         val columns = (available / (resources.getDimensionPixelSize(R.dimen.tile_min_w) + chrome)).coerceAtLeast(1)
         val cardWidth = available / columns - chrome
         GridSize(columns, cardWidth, cardWidth * 9 / 16)
@@ -126,7 +126,6 @@ class AllAppsActivity : Activity() {
 
     private fun createTile(app: AppEntry, parent: ViewGroup, topRow: Boolean): View {
         val tile = layoutInflater.inflate(R.layout.item_tile, parent, false)
-        val frame = tile.findViewById<View>(R.id.frame)
         val card = tile.findViewById<View>(R.id.card)
         card.layoutParams.width = gridSize.cardWidth
         card.layoutParams.height = gridSize.cardHeight
@@ -153,7 +152,7 @@ class AllAppsActivity : Activity() {
         }
         tile.setOnFocusChangeListener { _, hasFocus ->
             val scale = if (hasFocus) FOCUS_SCALE else 1f
-            frame.animate()
+            card.animate()
                 .scaleX(scale)
                 .scaleY(scale)
                 .translationZ(if (hasFocus) focusLift else 0f)

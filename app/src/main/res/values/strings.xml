@@ -1,34 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Ringan</string>
     <string name="launcher_menu">Menu launcher</string>
     <string name="remote_keys_label">Ringan: tombol remote</string>
-    <string name="remote_keys_description">Saat launcher Google TV dimatikan, tombol Settings di remote membuka Pengaturan Android, dan tombol Guide atau Notifikasi kembali ke papan Ringan. Ini mencegah penerima tombol bawaan TV crash, yang membuat tombol Input dan tombol aplikasi ikut mati. Layanan ini juga menghitung jam tayang anak, memutar azan, mengunci remote selama azan, dan meminta PIN orang tua saat Setelan dibuka. Layanan ini hanya menyaring tombol remote dan melihat kapan aplikasi Setelan terbuka; isi layar tidak dibaca.</string>
+    <string name="remote_keys_description">Saat launcher Google TV dimatikan, tombol Settings di remote membuka Pengaturan Android, dan tombol Guide atau Notifikasi kembali ke layar utama Ringan. Ini mencegah penerima tombol bawaan TV crash, yang membuat tombol Input dan tombol aplikasi ikut mati. Layanan ini juga menanyakan siapa yang menonton setiap TV dinyalakan, menghitung jam nonton anak, memutar azan, mengunci remote selama azan, dan meminta PIN orang tua saat Setelan dibuka. Layanan ini hanya menyaring tombol remote dan melihat kapan aplikasi Setelan terbuka; isi layar tidak dibaca.</string>
 
-    <!-- Papan keberangkatan -->
-    <string name="departures">KEBERANGKATAN</string>
-    <string name="col_destination">TUJUAN</string>
-    <string name="col_gate">GERBANG</string>
-    <string name="col_status">STATUS</string>
-    <string name="all_apps_row">Aplikasi lain</string>
-    <string name="status_boarding">NAIK</string>
-    <string name="status_view">LIHAT</string>
-    <string name="status_yesterday">KEMARIN</string>
-    <string name="move_up">Pindah ke atas</string>
-    <string name="move_down">Pindah ke bawah</string>
-    <string name="remove_from_board">Hapus dari papan</string>
-    <string name="add_to_board">Tambah ke papan</string>
-    <string name="added_to_board">%s ditambahkan ke papan</string>
-    <string name="add_karaoke">Tambahkan %s ke papan</string>
+    <!-- Layar utama -->
+    <string name="all_apps_tile">Semua aplikasi</string>
+    <string name="menu_tile">Pengaturan</string>
+    <string name="move_left">Geser ke kiri</string>
+    <string name="move_right">Geser ke kanan</string>
+    <string name="remove_from_board">Hapus dari layar utama</string>
+    <string name="add_to_board">Tambahkan ke layar utama</string>
+    <string name="added_to_board">%s ditambahkan ke layar utama</string>
+    <string name="add_karaoke">Tambahkan %s ke layar utama</string>
 
-    <!-- Pengumuman suara (dibacakan mesin suara TV dalam bahasa Indonesia) -->
-    <string name="announce_boarding">Penumpang tujuan %1$s, silakan naik di gerbang %2$s.</string>
-    <string name="announce_prayer">Perhatian. Waktu sholat %1$s telah tiba untuk wilayah %2$s dan sekitarnya.</string>
-    <string name="announce_break">Perhatian. Pesawat telah mendarat. Waktunya istirahat sebentar.</string>
-    <string name="announce_daily">Perhatian. Jatah terbang hari ini sudah habis. Sampai jumpa besok.</string>
-    <string name="announce_bedtime">Perhatian. Gerbang sudah ditutup. Waktunya tidur. Selamat malam.</string>
+    <!-- Siapa yang menonton -->
+    <string name="who_title">Siapa yang menonton?</string>
+    <string name="viewer_parent">Orang tua</string>
+    <string name="viewer_child">Anak</string>
+    <string name="who_parent_hint">Masuk dengan PIN</string>
+    <string name="who_child_hint">Jatah %s per hari</string>
+    <string name="who_child_hint_free">Tanpa batas waktu</string>
+    <string name="viewer_parent_on">Mode orang tua aktif sampai TV dimatikan</string>
+    <string name="menu_switch_viewer">Ganti penonton</string>
+    <string name="time_parent">Bebas sampai TV dimatikan</string>
+    <string name="time_left_minutes">Sisa nonton %d menit</string>
+    <string name="time_left_hours">Sisa nonton %1$d j %2$d mnt</string>
+    <string name="time_unlocked">Boleh lanjut sampai %s</string>
+    <string name="child_usage">Nonton anak hari ini: %d menit</string>
 
-    <!-- Jadwal sholat -->
+    <!-- Layar terkunci -->
+    <string name="lock_limit_title">Waktu nonton habis</string>
+    <string name="lock_limit_message">Jatah nonton hari ini (%s) sudah habis. Minta orang tua memasukkan PIN untuk lanjut.</string>
+    <string name="lock_bedtime_title">Waktunya tidur</string>
+    <string name="lock_bedtime_message">Sudah malam. Bisa nonton lagi pukul %s, atau lanjut dengan PIN orang tua.</string>
+    <string name="lock_continue">Lanjutkan dengan PIN</string>
+    <string name="lock_parent">Ganti ke Orang tua</string>
+    <string name="warning_title">Waktu nonton hampir habis</string>
+    <string name="warning_hint">Tinggal %d menit lagi</string>
+
+    <!-- Jadwal sholat dan azan -->
     <string name="prayer_fajr">Subuh</string>
     <string name="prayer_sunrise">Terbit</string>
     <string name="prayer_dhuhr">Dzuhur</string>
@@ -39,9 +51,10 @@
     <string name="prayer_in_minutes">" · %d mnt lagi"</string>
     <string name="prayer_in_hours">" · %1$d j %2$d mnt lagi"</string>
     <string name="prayer_schedule">Jadwal sholat hari ini</string>
-    <string name="azan_test_menu">Uji pengumuman sholat dan azan</string>
+    <string name="prayer_schedule_title">Jadwal sholat %s</string>
+    <string name="azan_test_menu">Uji azan</string>
     <string name="azan_test">Azan diputar 10 detik lagi. Buka video kalau mau melihat videonya berhenti sebentar.</string>
-    <string name="azan_test_missing">Pengumuman sholat diputar 10 detik lagi. Rekaman azan belum ada di TV.</string>
+    <string name="azan_test_missing">Layar waktu sholat tampil 10 detik lagi. Rekaman azan belum ada di TV.</string>
     <string name="azan_overlay_label">WAKTU SHOLAT</string>
     <string name="azan_overlay_time">%1$s · %2$s</string>
     <string name="azan_call_arabic">حَيَّ عَلَى الصَّلَاةِ</string>
@@ -54,63 +67,49 @@
     <string name="azan_fajr_invite">Yuk bangun, ambil wudhu, dan sholat Subuh berjamaah.</string>
     <string name="azan_overlay_hint">Remote aktif lagi setelah azan selesai</string>
     <string name="azan_overlay_test_hint">Uji azan · tekan Kembali untuk berhenti</string>
-    <string name="prayer_schedule_title">Jadwal sholat %s</string>
 
-    <!-- Jam tayang anak -->
-    <string name="landing_break_title">MENDARAT</string>
-    <string name="landing_daily_title">JATAH HABIS</string>
-    <string name="landing_bedtime_title">WAKTU TIDUR</string>
-    <string name="landing_break_message">Istirahat dulu ya. Gerbang dibuka lagi pukul %s.</string>
-    <string name="landing_daily_message">Jatah menonton hari ini sudah habis. Gerbang dibuka lagi besok pukul %s.</string>
-    <string name="landing_bedtime_message">Sudah malam, waktunya tidur. Gerbang dibuka lagi pukul %s.</string>
-    <string name="landing_unlock">Buka dengan PIN orang tua</string>
+    <!-- PIN orang tua -->
     <string name="pin_title">Masukkan PIN orang tua</string>
-    <string name="pin_open">Buka</string>
-    <string name="pin_hint">Atas/bawah mengubah angka, kiri/kanan pindah digit, lalu tekan OK.</string>
+    <string name="pin_pad_hint">Pilih angka dengan panah lalu OK, atau tekan angka di remote.</string>
+    <string name="pin_cancel">Batal</string>
+    <string name="pin_delete">Hapus angka</string>
     <string name="pin_wrong">PIN salah</string>
-    <string name="pin_unlocked">Gerbang dibuka sampai pukul %s</string>
-    <string name="unlock_title">Buka gerbang berapa lama?</string>
+    <string name="pin_unlocked">Boleh lanjut sampai pukul %s</string>
+    <string name="unlock_title">Lanjut nonton berapa lama?</string>
     <string name="unlock_minutes">%d menit</string>
     <string name="unlock_hours">%d jam</string>
-    <string name="unlock_until_wakeup">Sampai jam bangun, pukul %s (mode tamu)</string>
-    <string name="parental_unlock_menu">Buka kunci jam tayang (PIN)</string>
-    <string name="parental_relock_menu">Kunci lagi sekarang (terbuka sampai %s)</string>
-    <string name="parental_relocked">Gerbang jam tayang ditutup lagi</string>
-    <string name="flight_left_minutes">Sisa terbang %d mnt</string>
-    <string name="flight_left_hours">Sisa terbang %1$d j %2$d mnt</string>
-    <string name="flight_unlocked">Gerbang dibuka sampai %s</string>
-    <string name="announce_landing_soon">Perhatian. Pesawat akan mendarat lima menit lagi. Bersiap-siap, ya.</string>
-    <string name="landing_soon_title">PESAWAT AKAN MENDARAT</string>
-    <string name="landing_soon_hint">%d menit lagi · bersiap-siap, ya</string>
+    <string name="unlock_until_wakeup">Sampai jam bangun, pukul %s</string>
+    <string name="pin_new_title">PIN baru (4 angka)</string>
+    <string name="pin_confirm_title">Ulangi PIN baru</string>
+    <string name="pin_mismatch">PIN tidak sama, coba lagi</string>
+    <string name="pin_changed">PIN baru tersimpan</string>
+
+    <!-- Pengaturan orang tua -->
     <string name="parent_settings_menu">Pengaturan orang tua</string>
     <string name="settings_title">Pengaturan orang tua</string>
-    <string name="settings_session">Batas sekali menonton: %s</string>
-    <string name="settings_session_title">Batas sekali menonton</string>
-    <string name="settings_break">Istirahat setelah batas: %s</string>
-    <string name="settings_break_title">Lama istirahat</string>
-    <string name="settings_daily">Jatah per hari: %s</string>
-    <string name="settings_daily_title">Jatah menonton per hari</string>
+    <string name="settings_limit">Jatah nonton anak per hari: %s</string>
+    <string name="settings_limit_title">Jatah nonton anak per hari</string>
     <string name="settings_bedtime">Jam tidur: %s</string>
     <string name="settings_bedtime_title">Jam tidur</string>
     <string name="settings_wakeup">Jam bangun: %s</string>
     <string name="settings_wakeup_title">Jam bangun</string>
-    <string name="settings_unlock">Lama buka dengan PIN (pilihan pertama): %s</string>
-    <string name="settings_unlock_title">Pilihan pertama lama buka gerbang</string>
+    <string name="settings_unlock">Lama lanjut dengan PIN (pilihan pertama): %s</string>
+    <string name="settings_unlock_title">Pilihan pertama lama lanjut nonton</string>
     <string name="settings_pin">Ganti PIN</string>
     <string name="settings_dns">DNS bebas iklan: %s</string>
     <string name="settings_reset">Pakai lagi nilai dari config.json</string>
     <string name="settings_reset_done">Pengaturan dari TV dihapus, kembali memakai config.json</string>
     <string name="settings_close">Tutup</string>
     <string name="settings_save">Simpan</string>
-    <string name="settings_next">Lanjut</string>
     <string name="value_unlimited">tanpa batas</string>
     <string name="value_none">tidak dipakai</string>
+    <string name="value_off">mati</string>
+    <string name="value_on">aktif</string>
     <string name="wheel_hint">Atas/bawah mengubah nilai, kiri/kanan pindah kolom, lalu tekan OK.</string>
-    <string name="wheel_hint_clock_none">Pilih jam \"--\" kalau tidak memakai jam tidur. Atas/bawah mengubah nilai, kiri/kanan pindah kolom, lalu tekan OK.</string>
-    <string name="pin_new_title">PIN baru (4 angka)</string>
-    <string name="pin_confirm_title">Ulangi PIN baru</string>
-    <string name="pin_mismatch">PIN tidak sama, coba lagi</string>
-    <string name="pin_changed">PIN baru tersimpan</string>
+    <string name="wheel_hint_clock_none" tools:ignore="TypographyDashes">Pilih jam \"--\" kalau tidak memakai jam tidur. Atas/bawah mengubah nilai, kiri/kanan pindah kolom, lalu tekan OK.</string>
+    <string name="system_permission_needed">Ringan butuh izin sekali untuk mengubah pengaturan sistem TV (DNS dan screensaver). Dari laptop yang tersambung adb, jalankan:\n\nadb shell pm grant id.ringan.launcher android.permission.WRITE_SECURE_SETTINGS\n\nlalu buka menu ini lagi.</string>
+
+    <!-- DNS bebas iklan -->
     <string name="dns_title">DNS bebas iklan</string>
     <string name="dns_off">Mati (DNS bawaan)</string>
     <string name="dns_off_short">mati</string>
@@ -122,15 +121,24 @@
     <string name="dns_mullvad_family_short">Mullvad Keluarga</string>
     <string name="dns_unsupported_short">butuh Android 9</string>
     <string name="dns_unsupported">DNS pribadi butuh Android 9 atau lebih baru.</string>
-    <string name="dns_need_permission">Ringan butuh izin sekali untuk mengubah DNS TV. Dari laptop yang tersambung adb, jalankan:\n\nadb shell pm grant id.ringan.launcher android.permission.WRITE_SECURE_SETTINGS\n\nlalu buka menu ini lagi.</string>
     <string name="dns_checking">Menyambung ke %s…</string>
     <string name="dns_on">DNS %s aktif. Iklan YouTube tidak ikut terblokir.</string>
     <string name="dns_off_done">DNS kembali ke bawaan TV</string>
     <string name="dns_failed">%s tidak bisa dihubungi, DNS dikembalikan seperti semula</string>
-    <string name="parental_usage">Jam tayang hari ini: %d menit</string>
+
+    <!-- Screensaver -->
+    <string name="settings_saver">Screensaver layar utama: %s</string>
+    <string name="settings_saver_title">Screensaver muncul setelah layar utama diam</string>
+    <string name="saver_after">setelah %d menit</string>
+    <string name="settings_saver_system">Screensaver di aplikasi lain: %s</string>
+    <string name="settings_saver_preview">Lihat screensaver sekarang</string>
+    <string name="saver_system_on">Screensaver sistem aktif, muncul setelah %d menit TV diam</string>
+    <string name="saver_system_on_timeout">Screensaver sistem aktif; waktu mulainya mengikuti pengaturan layar TV</string>
+    <string name="saver_system_off">Screensaver sistem dimatikan, pengaturan TV dikembalikan</string>
+    <string name="saver_weather">%1$s · %2$s</string>
+    <string name="dream_label">Jam Ringan</string>
 
     <!-- Cuaca (kode WMO dari Open-Meteo) -->
-    <string name="weather_loading">Memuat cuaca…</string>
     <string name="weather_unavailable">Cuaca tidak tersedia</string>
     <string name="weather_no_temp">--°</string>
     <string name="temperature">%d°</string>
@@ -147,9 +155,9 @@
     <string name="w_storm">Badai petir</string>
     <string name="w_snow">Salju</string>
 
-    <!-- Papan penerbangan (AeroDataBox) -->
-    <string name="flights_title_departures">KEBERANGKATAN %s</string>
-    <string name="flights_title_arrivals">KEDATANGAN %s</string>
+    <!-- Penerbangan (AeroDataBox, atau FlightAware kalau key-nya diisi) -->
+    <string name="flights_title_departures">Keberangkatan %s</string>
+    <string name="flights_title_arrivals">Kedatangan %s</string>
     <string name="flights_attribution">AeroDataBox</string>
     <string name="flights_source_live">FlightAware</string>
     <string name="flightaware_usage">FlightAware bulan ini: US$%1$s dari US$%2$s</string>
@@ -162,22 +170,22 @@
     <string name="flights_key_rejected">API key ditolak (HTTP %d). Pastikan sudah berlangganan paket Basic AeroDataBox dan provider di config.json benar.</string>
     <string name="flights_none_departures">Tidak ada keberangkatan 12 jam ke depan.</string>
     <string name="flights_none_arrivals">Tidak ada kedatangan 12 jam ke depan.</string>
-    <string name="flight_check_in">CHECK-IN</string>
-    <string name="flight_boarding">BOARDING</string>
-    <string name="flight_gate_closed">TUTUP</string>
-    <string name="flight_departed">BERANGKAT</string>
-    <string name="flight_en_route">DI UDARA</string>
-    <string name="flight_landing">MENDARAT</string>
-    <string name="flight_arrived">TIBA</string>
-    <string name="flight_gate">GATE %s</string>
-    <string name="flight_canceled">BATAL</string>
-    <string name="flight_diverted">DIALIHKAN</string>
-    <string name="flight_delayed">TERTUNDA</string>
-    <string name="flight_delayed_to">TUNDA %s</string>
+    <string name="flight_check_in">Check-in</string>
+    <string name="flight_boarding">Boarding</string>
+    <string name="flight_gate_closed">Gate tutup</string>
+    <string name="flight_departed">Berangkat</string>
+    <string name="flight_en_route">Di udara</string>
+    <string name="flight_landing">Mendarat</string>
+    <string name="flight_arrived">Tiba</string>
+    <string name="flight_gate">Gate %s</string>
+    <string name="flight_canceled">Batal</string>
+    <string name="flight_diverted">Dialihkan</string>
+    <string name="flight_delayed">Tertunda</string>
+    <string name="flight_delayed_to">Tunda %s</string>
 
     <!-- Semua aplikasi -->
     <string name="all_apps">Semua aplikasi</string>
-    <string name="all_apps_title">SEMUA APLIKASI</string>
+    <string name="all_apps_title">Semua aplikasi</string>
     <string name="hide">Sembunyikan</string>
     <string name="app_info">Info aplikasi</string>
     <string name="uninstall">Copot pemasangan</string>

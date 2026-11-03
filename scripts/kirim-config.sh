@@ -21,6 +21,6 @@ python3 -I -m json.tool "$CONFIG" >/dev/null || { echo "$CONFIG bukan JSON yang 
 adb shell mkdir -p "$REMOTE_DIR"
 adb push "$CONFIG" "$REMOTE_DIR/config.json" >/dev/null
 # Jangan force-stop: Android ikut mematikan layanan aksesibilitas "Ringan: tombol remote".
-# Ringan membaca ulang config.json setiap kali papannya dibuka.
+# Ringan membaca ulang config.json setiap kali layar utamanya dibuka.
 adb shell am start -n id.ringan.launcher/.MainActivity >/dev/null
 echo "Konfigurasi terkirim dan dibaca ulang oleh Ringan."

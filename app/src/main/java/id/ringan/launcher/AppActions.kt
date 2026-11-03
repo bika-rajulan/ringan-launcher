@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -24,6 +25,9 @@ private const val YOUTUBE_TV = "com.google.android.youtube.tv"
 
 fun Context.colorOf(id: Int): Int =
     if (Build.VERSION.SDK_INT >= 23) getColor(id) else @Suppress("DEPRECATION") resources.getColor(id)
+
+fun Context.colorsOf(id: Int): ColorStateList =
+    if (Build.VERSION.SDK_INT >= 23) getColorStateList(id) else @Suppress("DEPRECATION") resources.getColorStateList(id)
 
 fun Context.toast(resId: Int) = Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
 
@@ -103,17 +107,13 @@ private val UNLOCK_CHOICES = listOf(60, 120, 240)
 
 fun clockText(millis: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(millis))
 
-/** PIN orang tua dengan roda angka; PIN salah hanya memunculkan pesan. */
+/** PIN orang tua dengan papan angka gaya iPhone; PIN salah membuat titiknya bergetar dan diulang. */
 fun Activity.askParentPin(rules: ParentalRules, onSuccess: () -> Unit) {
-    askWheels(getString(R.string.pin_title), getString(R.string.pin_hint), List(rules.pin.length) { digitWheel() }, R.string.pin_open) {
-        if (it.joinToString("") == rules.pin) onSuccess() else toast(R.string.pin_wrong)
-    }
+    askPin(getString(R.string.pin_title), rules.pin.length, accept = { it == rules.pin }) { onSuccess() }
 }
 
 /** Satu kolom roda angka: teks tiap pilihan dan pilihan awal. */
 class Wheel(val labels: List<String>, val selected: Int = 0)
-
-fun digitWheel() = Wheel((0..9).map { it.toString() })
 
 /**
  * Roda angka seperti gembok koper: remote TV biasanya tidak punya tombol angka, jadi tiap kolom
@@ -139,8 +139,8 @@ fun Activity.askWheels(
             wrapSelectorWheel = column.labels.size > 2
             // Tanpa ini NumberPicker memunculkan keyboard di layar saat difokus.
             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-            // Bingkai amber menandai digit yang sedang diputar.
-            setBackgroundResource(R.drawable.board_row)
+            // Bingkai putih menandai kolom yang sedang diputar.
+            setBackgroundResource(R.drawable.wheel_bg)
             val pad = (8 * resources.displayMetrics.density).toInt()
             setPadding(pad, 0, pad, 0)
         }

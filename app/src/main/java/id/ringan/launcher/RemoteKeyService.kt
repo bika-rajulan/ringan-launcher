@@ -3,12 +3,12 @@ package id.ringan.launcher
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
-import android.media.AudioAttributes
-import android.media.AudioFocusRequest
-import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -29,21 +29,42 @@ import java.util.Locale
  * Tanpa ini, tombol Settings membuat penerima tombol Xiaomi crash (dashboard Google TV tidak ada),
  * lalu sistem memblokir proses itu sehingga tombol Input dan tombol aplikasi ikut mati.
  *
- * Hanya menyaring tombol: tidak membaca isi layar dan tidak berlangganan event apa pun.
+ * Tidak membaca isi layar; event jendela hanya diterima dari aplikasi Setelan (lihat remote_keys.xml).
  * Kalau launcher Google TV dinyalakan lagi, semua tombol dilewatkan seperti biasa.
  *
- * Layanan ini juga menghitung jam tayang anak (lihat [Parental]) dan memutar azan (lihat [PrayerCall]),
- * karena hanya layanan yang terikat sistem seperti ini yang terus hidup dan boleh membawa papan Ringan
- * ke depan saat gerbang ditutup.
+ * Layanan ini juga menanyakan siapa yang menonton setiap kali TV dinyalakan, menghitung jam nonton
+ * anak (lihat [Parental]), dan memutar azan (lihat [PrayerCall]), karena hanya layanan yang terikat
+ * sistem seperti ini yang terus hidup dan boleh membawa Ringan ke depan.
  */
 class RemoteKeyService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastTick = SystemClock.elapsedRealtime()
     private var azanOverlay: View? = null
-    private var landingBanner: View? = null
-    private var warningVoice: Announcer? = null
+    private var warningBanner: View? = null
     private var lastSettingsBounce = 0L
+
+    /**
+     * TV dimatikan: mode orang tua berakhir. TV dinyalakan: tanyakan lagi siapa yang menonton,
+     * supaya anak tidak meneruskan mode orang tua.
+     */
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    Viewers.set(context, Viewer.NONE)
+                    SettingsGuard.revoke()
+                }
+                Intent.ACTION_SCREEN_ON -> if (RinganConfig.load(context).parental != null) {
+                    startActivity(
+                        Intent(context, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(MainActivity.EXTRA_CHOOSE_VIEWER, true),
+                    )
+                }
+            }
+        }
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -56,19 +77,23 @@ class RemoteKeyService : AccessibilityService() {
         lastTick = SystemClock.elapsedRealtime()
         handler.postDelayed(ticker, TICK_MS)
         PrayerCall.listener = ::showAzanOverlay
+        registerReceiver(screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
+        unregisterReceiver(screenReceiver)
         PrayerCall.listener = null
         PrayerCall.stop()
         showAzanOverlay(null)
-        warningVoice?.shutdown()
         super.onDestroy()
     }
 
     /**
-     * Layar penuh berisi ajakan sholat selama pengumuman dan azan. Juga menjelaskan kenapa remote
+     * Layar penuh berisi ajakan sholat selama azan. Juga menjelaskan kenapa remote
      * tidak merespons. Jendela overlay aksesibilitas tidak butuh izin tambahan, tidak menerima
      * sentuhan atau fokus, dan menjaga layar tetap menyala selama azan.
      */
@@ -82,8 +107,7 @@ class RemoteKeyService : AccessibilityService() {
         val fajr = call.time.prayer == PrayerTimes.Prayer.FAJR
         val name = getString(call.time.prayer.label)
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_azan, null)
-        // Nama sholat di tengah kotak-kotak papan: "ISYA" menjadi " ISYA  ".
-        view.findViewById<FlapView>(R.id.azan_name).setText(" ".repeat((NAME_CELLS - name.length).coerceAtLeast(0) / 2) + name)
+        view.findViewById<TextView>(R.id.azan_name).text = name
         val clock = String.format(Locale.US, "%02d:%02d", call.time.minutes / 60 % 24, call.time.minutes % 60)
         view.findViewById<TextView>(R.id.azan_time).text = getString(R.string.azan_overlay_time, clock, call.city)
         view.findViewById<TextView>(R.id.azan_arabic).setText(if (fajr) R.string.azan_fajr_arabic else R.string.azan_call_arabic)
@@ -120,35 +144,27 @@ class RemoteKeyService : AccessibilityService() {
 
         val rules = config.parental ?: return
         // Waktu azan tidak dihitung menonton, dan layar tidak diambil alih di tengah azan.
-        val watching = interactive && !PrayerCall.playing
-        val reason = Parental.tick(this, rules, elapsed, watching)
-        if (reason != null) {
+        // Screensaver sistem juga bukan menonton.
+        val watching = interactive && !PrayerCall.playing && !BoardDream.running
+        if (Parental.tick(this, rules, elapsed, watching) != null) {
             startActivity(
                 Intent(this, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(MainActivity.EXTRA_LANDED, reason.name),
+                    .putExtra(MainActivity.EXTRA_LOCKED, true),
             )
             return
         }
-        if (watching && !Parental.boardVisible) Parental.landingWarningDue(this, rules)?.let { warnLanding(config, it) }
+        if (watching && !Parental.boardVisible) Parental.lockWarningDue(this, rules)?.let(::showWarningBanner)
     }
 
-    /** Beberapa menit sebelum gerbang tertutup: tanda di atas layar dan pengumuman, video dikecilkan sebentar. */
-    private fun warnLanding(config: RinganConfig, minutes: Int) {
-        showLandingBanner(minutes)
-        if (!config.announcements) return
-        val voice = warningVoice ?: Announcer(this).also { warningVoice = it }
-        val restore = duckOtherApps()
-        voice.announce(getString(R.string.announce_landing_soon), LANDING_SOON_CLIP, untilEnd = true) { restore() }
-    }
-
+    /** Beberapa menit sebelum waktu nonton anak habis: notifikasi kecil di pojok kanan atas, tanpa suara. */
     @SuppressLint("InflateParams") // Jendela overlay tidak punya induk.
-    private fun showLandingBanner(minutes: Int) {
+    private fun showWarningBanner(minutes: Int) {
         if (Build.VERSION.SDK_INT < 22) return
         val windows = getSystemService(WINDOW_SERVICE) as WindowManager
-        landingBanner?.let { windows.removeView(it) }
-        val view = LayoutInflater.from(this).inflate(R.layout.overlay_landing_soon, null)
-        view.findViewById<TextView>(R.id.landing_soon_hint).text = getString(R.string.landing_soon_hint, minutes)
+        warningBanner?.let { windows.removeView(it) }
+        val view = LayoutInflater.from(this).inflate(R.layout.overlay_time_warning, null)
+        view.findViewById<TextView>(R.id.warning_hint).text = getString(R.string.warning_hint, minutes)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -156,39 +172,25 @@ class RemoteKeyService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (32 * resources.displayMetrics.density).toInt()
+            gravity = Gravity.TOP or Gravity.END
+            val margin = (32 * resources.displayMetrics.density).toInt()
+            x = margin
+            y = margin
         }
         try {
             windows.addView(view, params)
-            landingBanner = view
+            warningBanner = view
         } catch (e: RuntimeException) {
-            // Tanpa tanda pun pengumumannya tetap jalan; layanan ini tidak boleh crash.
-            landingBanner = null
+            // Tanpa notifikasi pun penguncian tetap jalan; layanan ini tidak boleh crash.
+            warningBanner = null
             return
         }
         handler.postDelayed({
-            if (landingBanner === view) {
+            if (warningBanner === view) {
                 windows.removeView(view)
-                landingBanner = null
+                warningBanner = null
             }
         }, BANNER_MS)
-    }
-
-    /** Minta aplikasi lain mengecilkan suaranya selama pengumuman; mengembalikan fungsi untuk melepasnya. */
-    private fun duckOtherApps(): () -> Unit {
-        if (Build.VERSION.SDK_INT < 26) return {}
-        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            .build()
-        audio.requestAudioFocus(request)
-        return { audio.abandonAudioFocusRequest(request) }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -242,6 +244,8 @@ class RemoteKeyService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         if (event.packageName?.toString() !in SettingsGuard.PACKAGES || !SettingsGuard.needsPin()) return
+        // Layar Home cadangan dari paket Setelan, sebentar muncul saat Ringan diperbarui; bukan Setelan.
+        if (event.className?.toString()?.endsWith(".FallbackHome") == true) return
         val now = SystemClock.elapsedRealtime()
         if (now - lastSettingsBounce < BOUNCE_MS) return
         lastSettingsBounce = now
@@ -260,10 +264,6 @@ class RemoteKeyService : AccessibilityService() {
         const val BANNER_MS = 15_000L
         /** Satu kali saja kalau Setelan memunculkan beberapa jendela berturut-turut. */
         const val BOUNCE_MS = 3_000L
-        /** Nama rekaman di suara/NASKAH-REKAMAN.md. */
-        const val LANDING_SOON_CLIP = "mendarat_5_menit"
-        /** Jumlah kotak nama sholat di overlay_azan.xml. */
-        const val NAME_CELLS = 7
         val VOLUME_KEYS = setOf(
             KeyEvent.KEYCODE_VOLUME_UP,
             KeyEvent.KEYCODE_VOLUME_DOWN,

@@ -8,26 +8,24 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Aturan jam tayang dari config.json bagian "parental", ditimpa pengaturan yang diubah di TV
- * (lihat [ParentSettings]). Menit 0 = tanpa batas.
+ * Aturan nonton anak dari config.json bagian "parental", ditimpa pengaturan yang diubah di TV
+ * (lihat [ParentSettings]).
  */
 data class ParentalRules(
     val pin: String,
-    val sessionMinutes: Int,
-    val breakMinutes: Int,
-    val dailyMinutes: Int,
+    /** Jatah nonton anak per hari (dihitung sejak jam bangun); 0 = tanpa batas. Setelah habis, lanjut hanya dengan PIN. */
+    val limitMinutes: Int,
     /** Menit sejak tengah malam; null kalau tidak memakai jam tidur. */
     val bedtimeMinute: Int?,
     val wakeupMinute: Int,
+    /** Pilihan pertama lama lanjut nonton setelah PIN. */
     val unlockMinutes: Int,
 ) {
     companion object {
         /** Nilai bawaan untuk kolom yang tidak diisi; PIN tetap wajib. */
         val DEFAULT = ParentalRules(
             pin = "",
-            sessionMinutes = 60,
-            breakMinutes = 10,
-            dailyMinutes = 0,
+            limitMinutes = 60,
             bedtimeMinute = 20 * 60 + 30,
             wakeupMinute = 6 * 60,
             unlockMinutes = 30,
@@ -35,13 +33,42 @@ data class ParentalRules(
     }
 }
 
-enum class LockReason { BREAK, DAILY, BEDTIME }
+enum class LockReason { LIMIT, BEDTIME }
+
+/** Siapa yang sedang menonton. Ditanyakan setiap kali TV dinyalakan (lihat RemoteKeyService). */
+enum class Viewer { NONE, PARENT, CHILD }
+
+object Viewers {
+
+    @Volatile
+    private var cached: Viewer? = null
+
+    fun current(context: Context): Viewer = cached ?: load(context)
+
+    /** Untuk tempat tanpa context, misalnya [SettingsGuard]; NONE kalau belum pernah dibaca. */
+    val currentOrNone: Viewer
+        get() = cached ?: Viewer.NONE
+
+    fun set(context: Context, viewer: Viewer) {
+        cached = viewer
+        prefs(context).edit().putString(KEY_VIEWER, viewer.name).apply()
+    }
+
+    private fun load(context: Context): Viewer {
+        val name = prefs(context).getString(KEY_VIEWER, null)
+        return (Viewer.values().firstOrNull { it.name == name } ?: Viewer.NONE).also { cached = it }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences("viewer", Context.MODE_PRIVATE)
+
+    private const val KEY_VIEWER = "current"
+}
 
 /**
- * Jam tayang anak. Yang dihitung adalah waktu layar menyala sementara papan Ringan tidak tampil
- * (sedang di aplikasi, HDMI, atau Setelan). Penghitungnya RemoteKeyService, karena hanya layanan
- * itu yang terus hidup dan boleh membawa Ringan ke depan. "Hari" anak dimulai pada jam bangun.
- * Selama gerbang dibuka dengan PIN (misalnya ada tamu), waktu menonton tidak dihitung.
+ * Jam nonton anak. Yang dihitung hanya waktu anak menonton: layar menyala, Ringan tidak tampil, dan
+ * bukan mode orang tua. Penghitungnya RemoteKeyService, karena hanya layanan itu yang terus hidup dan
+ * boleh membawa Ringan ke depan. "Hari" anak dimulai pada jam bangun. Setelah jatah habis atau masuk
+ * jam tidur, anak hanya bisa lanjut kalau orang tua memasukkan PIN; selama itu waktunya tidak dihitung.
  */
 object Parental {
 
@@ -49,61 +76,33 @@ object Parental {
     @Volatile
     var boardVisible = false
 
-    /** Dipanggil tiap beberapa detik. Mengembalikan alasan kunci kalau anak sedang menonton saat gerbang tertutup. */
+    /** Dipanggil tiap 30 detik. Mengembalikan alasan kunci kalau anak sedang menonton saat waktunya habis. */
     fun tick(context: Context, rules: ParentalRules, elapsedMs: Long, interactive: Boolean): LockReason? {
         val prefs = prefs(context)
         val now = System.currentTimeMillis()
         val day = dayKey(now, rules.wakeupMinute)
-        val newDay = prefs.getString(KEY_DAY, null) != day
-        var used = if (newDay) 0L else prefs.getLong(KEY_USED, 0L)
-        var session = if (newDay) 0L else prefs.getLong(KEY_SESSION, 0L)
-        var rest = if (newDay) 0L else prefs.getLong(KEY_REST, 0L)
-        var breakUntil = prefs.getLong(KEY_BREAK_UNTIL, 0L)
-        val unlocked = now < prefs.getLong(KEY_UNLOCK_UNTIL, 0L)
-
-        val watching = interactive && !boardVisible
-        if (watching && !unlocked) {
-            used += elapsedMs
-            session += elapsedMs
-            rest = 0
-        } else if (!watching) {
-            // Istirahat (di papan atau layar mati) selama waktu jeda mengulang hitungan sesi.
-            rest += elapsedMs
-            if (rest >= rules.breakMinutes * MINUTE_MS) session = 0
-        }
-        if (!unlocked && rules.sessionMinutes > 0 && session >= rules.sessionMinutes * MINUTE_MS) {
-            breakUntil = now + rules.breakMinutes * MINUTE_MS
-            session = 0
-        }
+        var used = if (prefs.getString(KEY_DAY, null) != day) 0L else prefs.getLong(KEY_USED, 0L)
+        val watching = interactive && !boardVisible && Viewers.current(context) != Viewer.PARENT
+        if (watching && now >= prefs.getLong(KEY_UNLOCK_UNTIL, 0L)) used += elapsedMs
         prefs.edit()
             .putString(KEY_DAY, day)
             .putLong(KEY_USED, used)
-            .putLong(KEY_SESSION, session)
-            .putLong(KEY_REST, rest)
-            .putLong(KEY_BREAK_UNTIL, breakUntil)
             .apply()
         return if (watching) lockReason(context, rules, now) else null
     }
 
-    /** Alasan gerbang sedang tertutup, atau null kalau boleh menonton (termasuk saat dibuka dengan PIN). */
+    /** Alasan anak tidak boleh menonton sekarang, atau null (termasuk mode orang tua dan saat lanjut dengan PIN). */
     fun lockReason(context: Context, rules: ParentalRules?, now: Long = System.currentTimeMillis()): LockReason? {
-        if (rules == null) return null
+        if (rules == null || Viewers.current(context) == Viewer.PARENT) return null
         val prefs = prefs(context)
         if (now < prefs.getLong(KEY_UNLOCK_UNTIL, 0L)) return null
         val today = prefs.getString(KEY_DAY, null) == dayKey(now, rules.wakeupMinute)
         return when {
             inBedtime(now, rules) -> LockReason.BEDTIME
-            rules.dailyMinutes > 0 && today && prefs.getLong(KEY_USED, 0L) >= rules.dailyMinutes * MINUTE_MS ->
-                LockReason.DAILY
-            now < prefs.getLong(KEY_BREAK_UNTIL, 0L) -> LockReason.BREAK
+            rules.limitMinutes > 0 && today && prefs.getLong(KEY_USED, 0L) >= rules.limitMinutes * MINUTE_MS ->
+                LockReason.LIMIT
             else -> null
         }
-    }
-
-    /** Kapan gerbang dibuka lagi, untuk ditampilkan di layar "mendarat". */
-    fun reopensAt(context: Context, rules: ParentalRules, reason: LockReason): Long = when (reason) {
-        LockReason.BREAK -> prefs(context).getLong(KEY_BREAK_UNTIL, 0L)
-        LockReason.DAILY, LockReason.BEDTIME -> nextMinuteOfDay(rules.wakeupMinute)
     }
 
     fun usedTodayMinutes(context: Context, rules: ParentalRules): Int {
@@ -112,43 +111,31 @@ object Parental {
         return (prefs.getLong(KEY_USED, 0L) / MINUTE_MS).toInt()
     }
 
-    /** PIN benar: gerbang dibuka sampai [until] dan hitungan sesi diulang. */
+    /** PIN benar: anak boleh lanjut sampai [until]; selama itu waktunya tidak dihitung. */
     fun unlock(context: Context, until: Long) {
-        prefs(context).edit()
-            .putLong(KEY_UNLOCK_UNTIL, until)
-            .putLong(KEY_BREAK_UNTIL, 0L)
-            .putLong(KEY_SESSION, 0L)
-            .apply()
+        prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, until).apply()
     }
 
-    /** Menutup gerbang lagi sebelum waktunya, misalnya setelah tamu pulang. */
-    fun relock(context: Context) {
-        prefs(context).edit().putLong(KEY_UNLOCK_UNTIL, 0L).apply()
-    }
-
-    /** Sampai kapan gerbang dibuka dengan PIN; 0 kalau tidak sedang dibuka. */
+    /** Sampai kapan anak boleh lanjut setelah PIN; 0 kalau tidak sedang dibuka. */
     fun unlockedUntil(context: Context): Long =
         prefs(context).getLong(KEY_UNLOCK_UNTIL, 0L).takeIf { it > System.currentTimeMillis() } ?: 0L
 
-    /** Jam bangun berikutnya, untuk pilihan "buka sampai jam bangun". */
+    /** Jam bangun berikutnya: jatah baru dimulai, dan pilihan "lanjut sampai jam bangun". */
     fun nextWakeup(rules: ParentalRules): Long = nextMinuteOfDay(rules.wakeupMinute)
 
     /**
-     * Menit sampai gerbang tertutup sendiri: sisa sesi, sisa jatah hari ini, atau jam tidur, mana yang
-     * paling dulu. Sesi dan jatah hanya berkurang selama menonton. Null kalau tidak ada batas, gerbang
-     * sedang dibuka dengan PIN, atau sudah tertutup.
+     * Menit sampai anak terkunci sendiri: sisa jatah hari ini atau waktu sampai jam tidur, mana yang
+     * lebih dulu. Jatah hanya berkurang selama menonton. Null kalau tidak ada batas, mode orang tua,
+     * sedang lanjut dengan PIN, atau sudah terkunci.
      */
-    fun minutesUntilLanding(context: Context, rules: ParentalRules, now: Long = System.currentTimeMillis()): Int? {
-        if (lockReason(context, rules, now) != null) return null
+    fun minutesUntilLock(context: Context, rules: ParentalRules, now: Long = System.currentTimeMillis()): Int? {
+        if (lockReason(context, rules, now) != null || Viewers.current(context) == Viewer.PARENT) return null
         val prefs = prefs(context)
         if (now < prefs.getLong(KEY_UNLOCK_UNTIL, 0L)) return null
         val today = prefs.getString(KEY_DAY, null) == dayKey(now, rules.wakeupMinute)
         val left = mutableListOf<Long>()
-        if (rules.sessionMinutes > 0) {
-            left += rules.sessionMinutes * MINUTE_MS - if (today) prefs.getLong(KEY_SESSION, 0L) else 0L
-        }
-        if (rules.dailyMinutes > 0) {
-            left += rules.dailyMinutes * MINUTE_MS - if (today) prefs.getLong(KEY_USED, 0L) else 0L
+        if (rules.limitMinutes > 0) {
+            left += rules.limitMinutes * MINUTE_MS - if (today) prefs.getLong(KEY_USED, 0L) else 0L
         }
         rules.bedtimeMinute?.let { left += nextMinuteOfDay(it) - now }
         val ms = left.minOrNull() ?: return null
@@ -156,16 +143,16 @@ object Parental {
     }
 
     /**
-     * Sisa menit kalau peringatan "akan mendarat" perlu diberikan sekarang, atau null. Tiap pendaratan
-     * hanya diperingatkan sekali; jeda singkat di papan tidak memicu peringatan ulang.
+     * Sisa menit kalau tanda "waktu nonton hampir habis" perlu muncul sekarang, atau null. Tiap kunci
+     * hanya diperingatkan sekali; jeda singkat di layar utama tidak memicu peringatan ulang.
      */
-    fun landingWarningDue(context: Context, rules: ParentalRules): Int? {
-        val minutes = minutesUntilLanding(context, rules) ?: return null
+    fun lockWarningDue(context: Context, rules: ParentalRules): Int? {
+        val minutes = minutesUntilLock(context, rules) ?: return null
         if (minutes !in 1..WARN_MINUTES) return null
-        val landingAt = System.currentTimeMillis() + minutes * MINUTE_MS
+        val lockAt = System.currentTimeMillis() + minutes * MINUTE_MS
         val prefs = prefs(context)
-        if (kotlin.math.abs(landingAt - prefs.getLong(KEY_WARNED_LANDING, 0L)) < SAME_LANDING_MS) return null
-        prefs.edit().putLong(KEY_WARNED_LANDING, landingAt).apply()
+        if (kotlin.math.abs(lockAt - prefs.getLong(KEY_WARNED_LOCK, 0L)) < SAME_LOCK_MS) return null
+        prefs.edit().putLong(KEY_WARNED_LOCK, lockAt).apply()
         return minutes
     }
 
@@ -199,20 +186,17 @@ object Parental {
 
     private const val MINUTE_MS = 60_000L
     private const val WARN_MINUTES = 5
-    private const val SAME_LANDING_MS = 3 * MINUTE_MS
-    private const val KEY_WARNED_LANDING = "warned_landing"
+    private const val SAME_LOCK_MS = 3 * MINUTE_MS
+    private const val KEY_WARNED_LOCK = "warned_landing"
     private const val KEY_DAY = "day"
     private const val KEY_USED = "used_ms"
-    private const val KEY_SESSION = "session_ms"
-    private const val KEY_REST = "rest_ms"
-    private const val KEY_BREAK_UNTIL = "break_until"
     private const val KEY_UNLOCK_UNTIL = "unlock_until"
 }
 
 /**
  * Setelan Android hanya bisa dibuka dengan PIN orang tua, karena dari situ layanan "Ringan: tombol
- * remote" bisa dimatikan dan semua kunci ikut lepas. PIN yang benar membuka Setelan selama [PASS_MS].
- * Tanpa PIN orang tua (jam tayang tidak aktif), Setelan terbuka seperti biasa.
+ * remote" bisa dimatikan dan semua kunci ikut lepas. Dalam mode orang tua tidak perlu PIN lagi; di luar
+ * itu, PIN yang benar membuka Setelan selama [PASS_MS]. Tanpa PIN orang tua, Setelan terbuka seperti biasa.
  */
 object SettingsGuard {
 
@@ -221,10 +205,17 @@ object SettingsGuard {
     @Volatile
     private var passUntil = 0L
 
-    fun needsPin(): Boolean = RinganConfig.current.parental != null && SystemClock.elapsedRealtime() >= passUntil
+    fun needsPin(): Boolean = RinganConfig.current.parental != null &&
+        Viewers.currentOrNone != Viewer.PARENT &&
+        SystemClock.elapsedRealtime() >= passUntil
 
     fun grant() {
         passUntil = SystemClock.elapsedRealtime() + PASS_MS
+    }
+
+    /** TV dimatikan: izin Setelan ikut berakhir. */
+    fun revoke() {
+        passUntil = 0L
     }
 
     private const val PASS_MS = 15 * 60_000L

@@ -1,44 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tanda di atas layar beberapa menit sebelum gerbang jam tayang tertutup; dipasang RemoteKeyService. -->
+<!-- Notifikasi gaya tvOS di pojok kanan atas, beberapa menit sebelum waktu nonton anak habis;
+     dipasang RemoteKeyService. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:background="@drawable/banner_overlay"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="24dp"
+    android:paddingStart="18dp"
     android:paddingTop="14dp"
-    android:paddingEnd="28dp"
+    android:paddingEnd="24dp"
     android:paddingBottom="14dp">
 
     <ImageView
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
         android:importantForAccessibility="no"
-        android:src="@drawable/ic_plane_landing"
-        android:tint="@color/amber" />
+        android:src="@drawable/ic_hourglass"
+        android:tint="@color/accent" />
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
+        android:layout_marginStart="14dp"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:letterSpacing="0.08"
-            android:text="@string/landing_soon_title"
-            android:textColor="@color/amber"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/warning_title"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
 
         <TextView
-            android:id="@+id/landing_soon_hint"
+            android:id="@+id/warning_hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="@color/flap_text"
-            android:textSize="16sp" />
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
     </LinearLayout>
 </LinearLayout>

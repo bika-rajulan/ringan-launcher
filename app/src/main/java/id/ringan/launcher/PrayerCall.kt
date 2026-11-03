@@ -13,14 +13,14 @@ import java.util.Calendar
 import java.util.Locale
 
 /**
- * Pengumuman dan azan saat masuk waktu sholat, apa pun yang sedang tampil di layar. Diperiksa
- * RemoteKeyService tiap 30 detik, karena hanya layanan itu yang terus hidup. Selama berbunyi,
+ * Azan dan layar ajakan sholat saat masuk waktu sholat, apa pun yang sedang tampil di layar. Diperiksa
+ * RemoteKeyService tiap 30 detik, karena hanya layanan itu yang terus hidup. Selama azan,
  * Ringan memegang audio focus sementara: aplikasi video berhenti lalu lanjut sendiri setelahnya.
  * Azan tidak bisa dihentikan; RemoteKeyService menelan tombol remote sampai selesai.
  */
 object PrayerCall {
 
-    /** true selama pengumuman atau azan berbunyi. */
+    /** true selama azan berbunyi atau layar ajakan sholat tampil. */
     @Volatile
     var playing = false
         private set
@@ -30,15 +30,15 @@ object PrayerCall {
     var testing = false
         private set
 
-    /** Waktu sholat yang sedang diumumkan, untuk layar azan. */
+    /** Waktu sholat yang sedang berlangsung, untuk layar azan. */
     class Call(val time: PrayerTimes.Time, val city: String, val test: Boolean)
 
-    /** Dipanggil di thread utama: saat pengumuman mulai, lalu null saat azan selesai. */
+    /** Dipanggil di thread utama: saat azan mulai, lalu null saat azan selesai. */
     var listener: ((Call?) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    private var announcer: Announcer? = null
+    private var azanPlayer: AzanPlayer? = null
     private var audio: AudioManager? = null
     /** AudioFocusRequest di Android 8+; disimpan sebagai Any supaya aman di Android 5-7. */
     private var focusRequest: Any? = null
@@ -48,9 +48,9 @@ object PrayerCall {
         if (change == AudioManager.AUDIOFOCUS_LOSS && playing) handler.postDelayed(::regainFocus, REGAIN_DELAY_MS)
     }
 
-    /** Dipanggil berkala. Tiap waktu sholat hanya diumumkan sekali, dan hanya kalau layar menyala. */
+    /** Dipanggil berkala. Tiap waktu sholat hanya sekali, dan hanya kalau layar menyala. */
     fun check(context: Context, config: RinganConfig, interactive: Boolean) {
-        if (!config.prayerEnabled || !(config.prayerReminder || config.azan)) return
+        if (!config.prayerEnabled) return
         val now = Calendar.getInstance()
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val due = PrayerTimes.forDay(now, config.latitude, config.longitude, config.prayerIhtiyat)
@@ -70,14 +70,14 @@ object PrayerCall {
         val prayers = PrayerTimes.forDay(now, config.latitude, config.longitude, config.prayerIhtiyat)
             .filter { it.prayer != PrayerTimes.Prayer.SUNRISE }
         val next = prayers.firstOrNull { it.minutes > minute } ?: prayers.first()
-        val hasAzan = config.azan && voice(app).hasRecording(azanNames(next.prayer))
+        val hasAzan = config.azan && player(app).hasRecording(azanNames(next.prayer))
         Toast.makeText(app, if (hasAzan) R.string.azan_test else R.string.azan_test_missing, Toast.LENGTH_LONG).show()
         handler.postDelayed({ start(app, config, next, test = true) }, TEST_DELAY_MS)
     }
 
-    /** Hentikan pengumuman dan azan, lalu kembalikan suara ke aplikasi lain. */
+    /** Hentikan azan, lalu kembalikan suara ke aplikasi lain. */
     fun stop() {
-        announcer?.stop()
+        azanPlayer?.stop()
         finish()
     }
 
@@ -85,22 +85,14 @@ object PrayerCall {
         if (playing) return
         val prayer = time.prayer
         val app = context.applicationContext
-        val voice = voice(app)
         playing = true
         testing = test
         requestFocus(app)
         handler.postDelayed(::finish, MAX_PLAY_MS)
-
-        val name = app.getString(prayer.label)
         listener?.invoke(Call(time, config.city, test))
-        val azan = {
-            if (!config.azan || !voice.playRecording(azanNames(prayer), onEnded = ::finish)) finish()
-        }
-        if (config.prayerReminder) {
-            val text = app.getString(R.string.announce_prayer, name, config.city)
-            voice.announce(text, Announcer.clipName("sholat_", name), untilEnd = true) { azan() }
-        } else {
-            azan()
+        // Tanpa rekaman azan, layar ajakan sholat tetap tampil sebentar.
+        if (!config.azan || !player(app).play(azanNames(prayer), onEnded = ::finish)) {
+            handler.postDelayed(::finish, NO_AZAN_MS)
         }
     }
 
@@ -117,7 +109,7 @@ object PrayerCall {
     private fun azanNames(prayer: PrayerTimes.Prayer) =
         if (prayer == PrayerTimes.Prayer.FAJR) listOf("azan_subuh", "azan") else listOf("azan")
 
-    private fun voice(app: Context) = announcer ?: Announcer(app).also { announcer = it }
+    private fun player(app: Context) = azanPlayer ?: AzanPlayer(app).also { azanPlayer = it }
 
     private fun requestFocus(app: Context) {
         val manager = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -164,6 +156,7 @@ object PrayerCall {
     }
 
     private const val TEST_DELAY_MS = 10_000L
+    private const val NO_AZAN_MS = 30_000L
     private const val REGAIN_DELAY_MS = 500L
     /** Pengaman kalau pemutar macet; azan biasanya 3-6 menit. */
     private const val MAX_PLAY_MS = 10 * 60_000L

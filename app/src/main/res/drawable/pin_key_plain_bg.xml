@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tombol Batal dan hapus di baris bawah: tanpa lingkaran sampai difokus. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="oval">
+            <solid android:color="@color/text_primary" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="oval">
+            <solid android:color="@color/text_primary" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

@@ -3,6 +3,7 @@
     android:id="@+id/scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/home_bg"
     android:fadingEdgeLength="32dp"
     android:fillViewport="true"
     android:overScrollMode="never"
@@ -27,7 +28,7 @@
             android:paddingRight="@dimen/edge_content">
 
             <TextView
-                style="@style/BoardHeading"
+                style="@style/Heading"
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:text="@string/all_apps_title"
@@ -41,7 +42,7 @@
                 android:contentDescription="@string/launcher_menu"
                 android:scaleType="center"
                 android:src="@drawable/ic_settings"
-                android:tint="@color/round_button_icon" />
+                android:tint="@color/pill_text" />
         </LinearLayout>
 
         <LinearLayout

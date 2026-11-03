@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Teks pilihan dialog: gelap di atas kotak putih saat difokus. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/on_light" android:state_focused="true" />
     <item android:color="@color/on_light" android:state_pressed="true" />
+    <item android:color="@color/on_light" android:state_selected="true" />
+    <item android:color="@color/on_light" android:state_focused="true" />
     <item android:color="@color/text_primary" />
 </selector>

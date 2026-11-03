@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Latar layar utama: gradasi biru malam ke hitam, dengan cahaya lembut di kiri atas. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient
+                android:angle="270"
+                android:endColor="@color/bg_bottom"
+                android:startColor="@color/bg_top" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:centerX="0.2"
+                android:centerY="0.1"
+                android:endColor="@android:color/transparent"
+                android:gradientRadius="520dp"
+                android:startColor="@color/glow"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

@@ -35,10 +35,10 @@ class WeatherView @JvmOverloads constructor(context: Context, attrs: AttributeSe
         }
     private val startedAt = SystemClock.uptimeMillis()
 
-    private val sunPaint = fill(R.color.amber)
-    private val glowPaint = fill(R.color.amber)
-    private val rayPaint = stroke(R.color.amber, 2.4f)
-    private val starPaint = fill(R.color.flap_text)
+    private val sunPaint = fill(R.color.sun)
+    private val glowPaint = fill(R.color.sun)
+    private val rayPaint = stroke(R.color.sun, 2.4f)
+    private val starPaint = fill(R.color.text_primary)
     private val cloudPaint = fill(R.color.cloud)
     private val darkCloudPaint = fill(R.color.cloud_shade)
     private val rainPaint = stroke(R.color.rain, 1.8f)

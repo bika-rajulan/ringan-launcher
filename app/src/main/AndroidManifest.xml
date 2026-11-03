@@ -77,6 +77,19 @@
                 android:resource="@xml/remote_keys" />
         </service>
 
+        <!-- Screensaver sistem; diaktifkan dari Pengaturan orang tua karena Google TV tidak punya
+             menu untuk memilih screensaver aplikasi lain. -->
+        <service
+            android:name=".BoardDream"
+            android:exported="true"
+            android:label="@string/dream_label"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".AllAppsActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"

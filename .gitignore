@@ -8,3 +8,7 @@ config.json
 suara/siap/
 # Draf rekaman yang tertinggal di luar suara/asli/
 /*.wav
+# Foto latar pribadi; dikirim ke TV dengan scripts/kirim-latar.sh dan tidak boleh masuk repo publik.
+/Background.*
+/latar.*
+/latar/

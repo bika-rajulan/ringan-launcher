@@ -1,27 +1,42 @@
-# Ringan: launcher Android TV bergaya papan bandara
+# Ringan: launcher Android TV bergaya Apple TV
 
-Launcher pengganti untuk Android TV dan Google TV. Layar utamanya berupa papan keberangkatan bandara: aplikasi pilihan tampil sebagai "tujuan" dengan huruf *split-flap* yang berbalik, ditemani jam, cuaca, dan jadwal keberangkatan serta kedatangan asli dari Bandara Sultan Hasanuddin (UPG). Tidak ada iklan, rekomendasi, atau baris "Untuk Anda".
+Launcher pengganti untuk Android TV dan Google TV dengan tampilan bergaya Apple TV. Bagian atas layar utama menampilkan jam besar, sholat berikutnya, cuaca, serta keberangkatan dan kedatangan Bandara Sultan Hasanuddin (UPG) dalam kartu kaca. Di bawahnya ada tile aplikasi yang membesar saat dipilih. Tidak ada iklan, rekomendasi, atau baris "Untuk Anda".
 
-- **Internet hanya untuk tiga hal:** cuaca dari [Open-Meteo](https://open-meteo.com) (tanpa API key, paling sering tiap 30 menit), jadwal penerbangan dari [AeroDataBox](https://aerodatabox.com) (paling sering tiap 4 jam), logo maskapai dari CDN Aviasales `pics.avs.io` (sekali unduh per maskapai, lalu disimpan di TV), dan bila diaktifkan, status langsung dari FlightAware (paling sering tiap 15 menit, dengan batas biaya bulanan). Semuanya hanya diambil saat layar launcher terlihat. Tidak ada iklan, analitik, atau pelacakan.
-- **Untuk anak:** tiga baris karaoke (anak, lagu daerah, lagu nasional), pengumuman suara ala bandara saat membuka aplikasi, serta jam tayang dan jam tidur dengan PIN orang tua.
-- **Jadwal sholat Makassar** di kepala papan, dihitung offline, dengan pengumuman dan azan saat masuk waktu sholat.
-- **Ikon cuaca beranimasi** yang digambar langsung tanpa gambar atau library: matahari berputar, bulan dan bintang berkelip, awan bergoyang secepat angin yang sebenarnya, tetes hujan sebanyak intensitas hujan, petir saat badai, salju, dan kabut. Animasi hanya berjalan saat launcher terlihat, 20 frame per detik.
-- **Kecil.** APK release sekitar 90 KB, tanpa library tambahan, tanpa service yang jalan di latar.
+- **Siapa yang menonton?** Setiap kali TV dinyalakan, Ringan bertanya: **Orang tua** (dengan PIN, bebas sampai TV dimatikan) atau **Anak** (dengan jatah nonton per hari dan jam tidur; setelah habis, lanjut hanya dengan PIN orang tua).
+- **Azan** saat masuk waktu sholat, dengan layar penuh ajakan sholat. Jadwal sholat Makassar dihitung offline.
+- **Untuk anak:** tiga tile karaoke (anak, lagu daerah, lagu nasional).
+- **Internet hanya untuk tiga hal:** cuaca dari [Open-Meteo](https://open-meteo.com) (tanpa API key, paling sering tiap 30 menit), jadwal penerbangan dari [AeroDataBox](https://aerodatabox.com) (paling sering tiap 4 jam), logo maskapai dari CDN Aviasales `pics.avs.io` (sekali unduh per maskapai, lalu disimpan di TV), dan bila diaktifkan, status langsung dari FlightAware (paling sering tiap 15 menit, dengan batas biaya bulanan). Semuanya hanya diambil saat layar utama terlihat. Tidak ada iklan, analitik, atau pelacakan.
+- **Ikon cuaca beranimasi** yang digambar langsung tanpa gambar atau library: matahari berputar, bulan dan bintang berkelip, awan bergoyang secepat angin yang sebenarnya, tetes hujan sebanyak intensitas hujan, petir saat badai, salju, dan kabut. Animasi hanya berjalan saat layar utama terlihat, 20 frame per detik.
+- **Foto sendiri sebagai latar** (opsional), misalnya foto keluarga, diredupkan supaya tulisan tetap terbaca.
+- **Kecil.** APK release sekitar 150 KB, tanpa library tambahan.
 - Mendukung Android 5.0 sampai 16.
 
 ## Cara pakai
 
-| Tombol remote | Di papan | Di Semua aplikasi |
+| Tombol remote | Di layar utama | Di Semua aplikasi |
 | --- | --- | --- |
 | OK | Buka aplikasi | Buka aplikasi |
-| Tahan OK, atau Menu | Pindah ke atas/bawah, hapus dari papan, info aplikasi. Di baris "Aplikasi lain": menu Ringan | Tambah/hapus dari papan, sembunyikan, info aplikasi, copot |
+| Tahan OK, atau Menu | Geser ke kiri/kanan, hapus dari layar utama, info aplikasi. Di tile "Semua aplikasi" dan "Pengaturan": menu Ringan | Tambah/hapus dari layar utama, sembunyikan, info aplikasi, copot |
 | Roda gigi di kanan atas | — | Pengaturan orang tua, Pengaturan Android, aplikasi tersembunyi |
-| Back / Home | Kembali ke baris pertama | Kembali ke papan |
+| Back / Home | Kembali ke tile pertama | Kembali ke layar utama |
 
-- Baris **Karaoke Anak**, **Lagu Daerah**, dan **Lagu Nasional** membuka pencarian YouTube masing-masing. Nama dan kata kuncinya diatur di `karaoke` pada `config.json`; baris yang dihapus dari papan bisa ditambahkan lagi lewat menu Ringan (tahan OK di baris "Aplikasi lain").
-- Baris **Aplikasi lain** membuka grid semua aplikasi. Tambahkan aplikasi ke papan dari sana.
-- Kolom **Status** menunjukkan kapan aplikasi terakhir dibuka (jam, KEMARIN, nama hari, atau tanggal).
+- Tile **Pengaturan** (paling akhir) membuka menu Ringan: ganti penonton, pengaturan orang tua, jadwal sholat, uji azan, semua aplikasi, Pengaturan Android, dan menambahkan lagi tile karaoke yang pernah dihapus.
+- Tile **Karaoke Anak**, **Lagu Daerah**, dan **Lagu Nasional** membuka pencarian YouTube masing-masing. Nama dan kata kuncinya diatur di `karaoke` pada `config.json`.
+- Tile **Semua aplikasi** membuka grid semua aplikasi. Tambahkan aplikasi ke layar utama dari sana.
 - Kalau YouTube menanyakan "Siapa yang menonton?", pilih profil sekali; sesudahnya Karaoke langsung membuka hasil pencarian.
+
+### Foto latar
+
+Layar utama dan pilihan penonton bisa memakai foto sendiri, misalnya foto keluarga. Foto diredupkan supaya jam, kartu, dan tile tetap terbaca, lalu dipotong mengikuti layar 16:9 (bagian tengah foto yang tampil).
+
+```bash
+./scripts/kirim-latar.sh foto.jpg
+```
+
+- Tanpa nama file, skrip memakai `Background.jpeg` di folder proyek.
+- Foto diperkecil (sisi terpanjang paling besar 1920 piksel) dengan `sips` bawaan macOS, lalu disimpan di folder aplikasi di TV sebagai `latar.jpg`.
+- Kembali ke latar gradasi: `./scripts/kirim-latar.sh --hapus`.
+- Foto pribadi tidak ikut masuk repo publik ini: `Background.*` dan `latar.*` dikecualikan di `.gitignore`, dan fotonya tidak dimasukkan ke APK.
 
 ## Build
 
@@ -71,11 +86,11 @@ Ringan menyediakan layanan aksesibilitas **"Ringan: tombol remote"** yang menang
 
 | Tombol | Saat launcher Google TV mati |
 | --- | --- |
-| Settings | Membuka Setelan Android |
-| Notification, Guide, BUTTON_3 | Kembali ke papan Ringan |
+| Settings | Membuka Setelan Android (dengan PIN kalau anak yang menonton) |
+| Notification, Guide, BUTTON_3 | Kembali ke layar utama Ringan |
 | Tombol lain (Input, pintasan aplikasi, D-pad, ...) | Tidak disentuh |
 
-Layanan ini hanya menyaring tombol remote: tidak membaca isi layar dan tidak berlangganan event lain. Kalau launcher Google TV dinyalakan lagi, semua tombol dilewatkan seperti biasa.
+Layanan ini tidak membaca isi layar; event jendela hanya diterima dari aplikasi Setelan untuk kunci PIN. Kalau launcher Google TV dinyalakan lagi, semua tombol dilewatkan seperti biasa.
 
 Cara mengaktifkan: **Setelan → Aksesibilitas → (Layanan) Ringan: tombol remote → Aktifkan**, setujui peringatan izinnya, lalu restart TV sekali untuk membersihkan blokir lama. `./scripts/launcher-bawaan.sh matikan` membuka halaman itu otomatis kalau tersedia.
 
@@ -83,73 +98,87 @@ Catatan untuk pengujian: tombol yang disimulasikan dengan `adb shell input keyev
 
 ## Fitur keluarga
 
-### Pengumuman suara
+### Siapa yang menonton?
 
-Saat aplikasi dibuka dari papan, terdengar bel lalu *"Penumpang tujuan YouTube, silakan naik."* Aplikasinya terbuka 1,8 detik setelah suara mulai bicara, jadi sisa kalimat terdengar sambil aplikasi dimuat (sekitar 4,5 detik dari tombol ditekan). Matikan dengan `"announcements": false`.
+Setiap kali TV dinyalakan, Ringan menampilkan dua pilihan:
 
-Ringan memutar **rekaman suara** dari `suara/` kalau ada; naskah dan nama filenya di [suara/NASKAH-REKAMAN.md](suara/NASKAH-REKAMAN.md). Cara memperbarui rekaman:
+- **Orang tua**: masukkan PIN, lalu bebas tanpa batas sampai TV dimatikan. Setelan Android juga bisa dibuka tanpa PIN lagi.
+- **Anak**: jatah nonton per hari dan jam tidur berlaku (lihat di bawah).
 
-1. Taruh file rekaman di `suara/asli/`. Ekspor Voice Studio boleh dengan nama aslinya. Rekaman lain dinamai sesuai naskah, misalnya `naik_prime_video.wav`.
-2. Jalankan `./scripts/kirim-suara.sh`. Skrip ini memberi nama sesuai naskah, membuang bel bawaan Voice Studio (bel pembukanya disimpan sebagai `bel.wav`), memotong hening, dan menyamakan volume. Hasilnya disimpan di `suara/siap/` lalu dikirim ke TV. Ringan tidak perlu di-restart.
+Saat TV dimatikan, mode orang tua berakhir, jadi anak tidak bisa meneruskannya. Untuk berganti di tengah jalan, pilih tile **Pengaturan → Ganti penonton**. Di bawah jadwal sholat tampil siapa yang sedang menonton dan sisa waktunya, misalnya *Anak · Sisa nonton 25 menit*.
 
-Kalimat yang belum direkam (misalnya aplikasi yang baru ditambahkan ke papan) dibacakan mesin suara bawaan TV dan tetap menyebut gerbangnya. Kalau TV hanya punya suara Indonesia versi server, kalimatnya disintesis Google lewat internet (isinya hanya nama aplikasi dan gerbang). Untuk suara offline yang lebih cepat, pasang data suara bahasa Indonesia di **Setelan → Aksesibilitas → Text to speech**; Ringan otomatis memakai suara offline kalau ada. Tanpa `bel.wav`, Ringan memakai bel tiga nada bawaannya.
+Pilihan ini hanya muncul kalau sudah ada PIN orang tua. Tanpa PIN, TV bebas dipakai siapa saja.
 
-Rekaman waktu sholat menyebut Makassar. Kalau `city` diganti, rekam ulang `sholat_*.wav` atau hapus dari `suara/asli/` supaya nama kotanya dibacakan TTS.
-
-### Jadwal sholat
-
-Waktu sholat berikutnya tampil di kanan atas papan, misalnya *"Maghrib 17:56 · 1 j 31 mnt lagi"*. Jadwal lengkap ada di menu Ringan: tahan OK pada baris "Aplikasi lain" (atau tombol Menu).
-
-- Dihitung **offline** dari posisi matahari dengan metode Kemenag (Subuh 20°, Isya 18°, Ashar mazhab Syafi'i), memakai `latitude` dan `longitude` di config.
-- Ditambah ihtiyat 2 menit (`prayer.ihtiyatMinutes`). Tanpa ihtiyat, hasilnya untuk Makassar 24 Oktober 2026 sama dengan jadwal Kemenag di Aladhan, kecuali Ashar yang selisih 1 menit karena pembulatan.
-- Saat masuk waktu sholat, terdengar bel, *"Waktu sholat Maghrib telah tiba untuk wilayah Makassar dan sekitarnya."*, lalu **azan**. Ini berlaku apa pun yang sedang tampil, selama TV menyala; saat TV standby tidak ada suara.
-- Video yang sedang diputar berhenti sebentar dan lanjut sendiri setelah azan selesai. Sudah diuji dengan YouTube; aplikasi video lain biasanya sama karena Ringan memakai mekanisme audio focus bawaan Android.
-- Selama pengumuman dan azan, layar penuh menampilkan ajakan sholat:
-  - nama sholat di kotak papan beserta jam dan kota;
-  - *Hayya 'alash-shalah* (*marilah menunaikan sholat*), atau untuk Subuh *ash-shalatu khairum minan naum* (*sholat lebih baik daripada tidur*), dalam huruf Arab dan Latin;
-  - ajakan *"Yuk, berhenti sejenak, ambil wudhu, dan sholat Maghrib berjamaah."*
-
-  Layar tidak mati atau masuk screensaver selama azan.
-- **Azan tidak bisa dihentikan.** Semua tombol remote diabaikan sampai azan selesai, kecuali volume dan mute. Tombol power tetap berfungsi. Kalau ada aplikasi yang mencoba bersuara, Ringan mengambil alih suaranya lagi sehingga videonya berhenti kembali.
-- Rekaman azan yang dipakai sekarang adalah `suara/asli/azan.ogg`: azan di Masjid Nabawi rekaman ejaz215, berlisensi CC BY 3.0. Sumber dan kewajiban atribusinya dicatat di [suara/asli/SUMBER.md](suara/asli/SUMBER.md).
-- Untuk mengganti azan, simpan rekaman lain sebagai `azan.mp3` atau `azan.ogg` di `suara/asli/`, lalu jalankan `./scripts/kirim-suara.sh`. Skrip itu menyamakan kerasnya dengan pengumuman lewat ffmpeg (`brew install ffmpeg`). Untuk Subuh boleh ada `azan_subuh.*` (dengan *ash-shalatu khairum minan naum*); kalau tidak ada, Subuh memakai azan yang sama. Tanpa rekaman azan, hanya pengumumannya yang diputar.
-- Coba lewat menu Ringan (tahan OK pada baris "Aplikasi lain", atau tombol Menu) → **Uji pengumuman sholat dan azan**. Suaranya mulai 10 detik kemudian, jadi sempat membuka video untuk melihat videonya berhenti. Uji ini memakai azan untuk waktu sholat berikutnya, dan khusus uji, tombol Kembali bisa menghentikannya.
-- Matikan pengumuman dengan `"prayer": {"reminder": false}` dan azan dengan `"prayer": {"azan": false}`.
-- Pengumuman dan azan dijalankan layanan aksesibilitas "Ringan: tombol remote", jadi layanan itu harus aktif. Waktu azan tidak dihitung sebagai jam tayang anak.
-
-### Jam tayang dan jam tidur
+### Jatah nonton anak dan jam tidur
 
 Aktif kalau sudah ada PIN orang tua, baik dibuat di TV (lihat di bawah) maupun lewat bagian `parental` di `config.json` dengan PIN 4–6 angka:
 
 | Kolom | Arti | Contoh |
 | --- | --- | --- |
 | `pin` | PIN orang tua | `"2580"` |
-| `sessionMinutes` | Batas sekali menonton (0 = tanpa batas) | `60` |
-| `breakMinutes` | Lama istirahat setelah batas sesi | `10` |
-| `dailyMinutes` | Jatah per hari (0 = tanpa batas) | `120` |
+| `limitMinutes` | Jatah nonton anak per hari (0 = tanpa batas) | `60` |
 | `bedtime`, `wakeup` | Jam tidur dan jam bangun (`""` = tanpa jam tidur) | `"20:30"`, `"06:00"` |
-| `unlockMinutes` | Pilihan pertama lama gerbang dibuka setelah PIN benar | `30` |
+| `unlockMinutes` | Pilihan pertama lama lanjut nonton setelah PIN | `30` |
 
-- Yang dihitung adalah waktu layar menyala sementara papan Ringan tidak tampil, termasuk HDMI dan Setelan. "Hari" anak dimulai pada jam bangun.
-- Di kanan atas papan, di bawah jadwal sholat, tampil **sisa waktu terbang**: *"Sisa terbang 25 mnt"*. Angka ini adalah batas yang paling dulu tercapai, entah sisa sesi, sisa jatah hari ini, atau waktu sampai jam tidur. Selama gerbang dibuka dengan PIN, yang tampil *"Gerbang dibuka sampai 00:05"*.
-- **5 menit sebelum mendarat**, saat anak sedang menonton, muncul tanda *PESAWAT AKAN MENDARAT* di atas layar dan pengumuman *"Pesawat akan mendarat lima menit lagi. Bersiap-siap, ya."* Selama pengumuman, suara video dikecilkan sebentar. Rekamannya `mendarat_5_menit.wav` (lihat naskah); tanpa rekaman, kalimatnya dibacakan TTS.
-- Saat batas tercapai, Ringan otomatis mengambil alih layar dengan tampilan **MENDARAT**, **JATAH HABIS**, atau **WAKTU TIDUR**, plus pengumuman suara. Aplikasi dari papan maupun dari Semua aplikasi hanya bisa dibuka dengan PIN.
-- **Setelan Android dikunci dengan PIN** selama jam tayang aktif, kapan pun. Dari Setelan, layanan Ringan bisa dimatikan, dan semua kunci ikut lepas. PIN diminta di setiap jalan masuk ke Setelan:
+- Yang dihitung adalah waktu anak menonton: layar menyala dan Ringan tidak tampil, termasuk HDMI dan Setelan. "Hari" anak dimulai pada jam bangun, jadi jatah baru tersedia setiap pagi.
+- **5 menit sebelum waktunya habis**, muncul notifikasi kecil di pojok kanan atas: *Waktu nonton hampir habis · Tinggal 5 menit lagi*. Tanpa suara.
+- Saat jatah habis atau masuk jam tidur, Ringan mengambil alih layar dengan **Waktu nonton habis** atau **Waktunya tidur**. Anak hanya bisa lanjut kalau orang tua memasukkan PIN (**Lanjutkan dengan PIN**), lalu memilih lamanya: `unlockMinutes`, 1 jam, 2 jam, 4 jam, atau sampai jam bangun. Selama lanjut dengan PIN, waktunya tidak dihitung; setelah itu terkunci lagi. Tombol **Ganti ke Orang tua** langsung berpindah ke mode orang tua.
+- Format lama `config.json` (`sessionMinutes`, `dailyMinutes`) masih dibaca: jatah per hari diambil dari `dailyMinutes`, atau `sessionMinutes` kalau `dailyMinutes` 0.
+- **Setelan Android dikunci dengan PIN**, kecuali dalam mode orang tua. Dari Setelan, layanan Ringan bisa dimatikan, dan semua kunci ikut lepas. PIN diminta di setiap jalan masuk ke Setelan:
   - tombol Settings di remote;
   - menu "Pengaturan Android";
-  - ikon Setelan di Aplikasi lain;
+  - ikon Setelan di Semua aplikasi;
   - "Info aplikasi";
   - jalan lain seperti Asisten Google.
 
-  Kalau Setelan terbuka tanpa PIN, papan Ringan langsung maju dan meminta PIN. Setelah PIN benar, Setelan bebas dibuka selama 15 menit.
-- PIN dimasukkan dengan roda angka: atas/bawah mengubah angka, kiri/kanan pindah digit, OK untuk membuka.
-- **Bisa diatur langsung di TV, tanpa laptop:** buka **Aplikasi lain**, pilih roda gigi di kanan atas → **Pengaturan orang tua**, lalu masukkan PIN. Bisa juga dari menu Ringan (tahan OK pada baris "Aplikasi lain"). Batas sesi, lama istirahat, jatah harian, jam tidur, jam bangun, lama buka, dan PIN diubah dengan roda angka. Kalau belum ada PIN, menu ini meminta membuat PIN dulu, jadi jam tayang bisa diaktifkan sepenuhnya dari TV.
+  Kalau Setelan terbuka tanpa PIN, Ringan langsung maju dan meminta PIN. Setelah PIN benar, Setelan bebas dibuka selama 15 menit.
+- PIN dimasukkan lewat papan angka seperti di iPhone: pilih angka dengan panah lalu OK, atau langsung tekan tombol angka di remote kalau ada. PIN dicek begitu semua angka terisi; kalau salah, titiknya bergetar dan bisa diulang.
+- **Bisa diatur langsung di TV, tanpa laptop:** tile **Pengaturan → Pengaturan orang tua** (atau roda gigi di Semua aplikasi). Jatah nonton, jam tidur, jam bangun, dan lama lanjut diubah dengan roda angka; PIN baru dimasukkan dua kali lewat papan angka. Dalam mode orang tua menu ini langsung terbuka; selain itu PIN diminta. Kalau belum ada PIN, menu ini meminta membuat PIN dulu.
 - Nilai yang diubah di TV disimpan di TV dan mengalahkan `config.json`, jadi mengirim ulang `config.json` (misalnya untuk API key) tidak menghapusnya. Pilih **Pakai lagi nilai dari config.json** di menu yang sama untuk membatalkan semua perubahan dari TV.
-- Setelah PIN benar, pilih berapa lama gerbang dibuka: `unlockMinutes` (misalnya 30 menit), 1 jam, 2 jam, 4 jam, atau **sampai jam bangun (mode tamu)**. Pilihan yang melewati jam bangun tidak ditampilkan.
-- Selama gerbang dibuka, semua kunci berhenti: batas sesi, jatah harian, dan jam tidur. Waktu menonton juga tidak dihitung, jadi jatah anak tidak terpakai oleh tamu.
-- Untuk membuka sebelum terkunci, misalnya saat tamu datang: tahan OK pada baris "Aplikasi lain" (atau tombol Menu) → **Buka kunci jam tayang (PIN)**. Selama terbuka, menu yang sama berisi **Kunci lagi sekarang** untuk menutup gerbang lebih awal tanpa PIN.
-- Penghitung, peringatan, pengambilalihan layar, dan kunci Setelan dijalankan oleh layanan aksesibilitas "Ringan: tombol remote", jadi layanan itu harus aktif. Untuk mengunci Setelan, layanan ini hanya diberi tahu kapan aplikasi Setelan membuka jendela, tidak membaca isi layar dan tidak melihat aplikasi lain. Tanpa layanan itu, yang tersisa hanya kunci saat membuka aplikasi dari Ringan.
-- Batasannya: ini pengaman tingkat rumah, bukan kunci mutlak. Anak masih bisa membuka aplikasi lewat Asisten Google, tapi dalam 30 detik Ringan menariknya kembali. Selama gerbang tertutup, Setelan juga ikut terkunci sampai PIN dimasukkan.
+- Pilihan penonton, penghitung, notifikasi, pengambilalihan layar, dan kunci Setelan dijalankan oleh layanan aksesibilitas "Ringan: tombol remote", jadi layanan itu harus aktif. Untuk mengunci Setelan, layanan ini hanya diberi tahu kapan aplikasi Setelan membuka jendela, tidak membaca isi layar dan tidak melihat aplikasi lain.
+- Batasannya: ini pengaman tingkat rumah, bukan kunci mutlak. Anak masih bisa membuka aplikasi lewat Asisten Google, tapi dalam 30 detik Ringan menariknya kembali.
+
+### Jadwal sholat dan azan
+
+Waktu sholat berikutnya tampil di bawah jam, misalnya *"Maghrib 17:56 · 1 j 31 mnt lagi"*. Jadwal lengkap ada di tile **Pengaturan → Jadwal sholat hari ini**.
+
+- Dihitung **offline** dari posisi matahari dengan metode Kemenag (Subuh 20°, Isya 18°, Ashar mazhab Syafi'i), memakai `latitude` dan `longitude` di config.
+- Ditambah ihtiyat 2 menit (`prayer.ihtiyatMinutes`). Tanpa ihtiyat, hasilnya untuk Makassar 24 Oktober 2026 sama dengan jadwal Kemenag di Aladhan, kecuali Ashar yang selisih 1 menit karena pembulatan.
+- Saat masuk waktu sholat, **azan langsung diputar**, tanpa bel atau pengumuman. Ini berlaku apa pun yang sedang tampil, selama TV menyala; saat TV standby tidak ada suara.
+- Video yang sedang diputar berhenti sebentar dan lanjut sendiri setelah azan selesai. Sudah diuji dengan YouTube; aplikasi video lain biasanya sama karena Ringan memakai mekanisme audio focus bawaan Android.
+- Selama azan, layar penuh menampilkan ajakan sholat:
+  - nama sholat beserta jam dan kota;
+  - *Hayya 'alash-shalah* (*marilah menunaikan sholat*), atau untuk Subuh *ash-shalatu khairum minan naum* (*sholat lebih baik daripada tidur*), dalam huruf Arab dan Latin;
+  - ajakan *"Yuk, berhenti sejenak, ambil wudhu, dan sholat Maghrib berjamaah."*
+
+  Layar tidak mati atau masuk screensaver selama azan. Tanpa rekaman azan, layar ini tetap tampil 30 detik.
+- **Azan tidak bisa dihentikan.** Semua tombol remote diabaikan sampai azan selesai, kecuali volume dan mute. Tombol power tetap berfungsi. Kalau ada aplikasi yang mencoba bersuara, Ringan mengambil alih suaranya lagi sehingga videonya berhenti kembali.
+- Rekaman azan yang dipakai sekarang adalah `suara/asli/azan.ogg` (azan di Masjid Nabawi, rekaman ejaz215, CC BY 3.0) dan `suara/asli/azan_subuh.mp3` (azan Subuh di Mardin, rekaman emrahddd, CC0). Sumber dan kewajiban atribusinya dicatat di [suara/asli/SUMBER.md](suara/asli/SUMBER.md).
+- Untuk mengganti azan, simpan rekaman lain sebagai `azan.mp3` atau `azan.ogg` (dan boleh `azan_subuh.*` untuk Subuh) di `suara/asli/`, lalu jalankan `./scripts/kirim-suara.sh`. Skrip itu menyamakan volumenya lewat ffmpeg (`brew install ffmpeg`) dan mengirimnya ke TV.
+- Coba lewat tile **Pengaturan → Uji azan**. Azan mulai 10 detik kemudian, jadi sempat membuka video untuk melihat videonya berhenti. Uji ini memakai azan untuk waktu sholat berikutnya, dan khusus uji, tombol Kembali bisa menghentikannya.
+- Matikan azan dengan `"prayer": {"azan": false}`; layar ajakan sholat tetap tampil sebentar. Matikan jadwal sholat seluruhnya dengan `"prayer": {"enabled": false}`.
+- Azan dijalankan layanan aksesibilitas "Ringan: tombol remote", jadi layanan itu harus aktif. Waktu azan tidak dihitung sebagai jam nonton anak.
+
+### Screensaver
+
+Kalau layar utama dibiarkan diam 10 menit, muncul screensaver berlatar hitam. Isinya:
+- jam besar dan tanggal;
+- cuaca dan sholat berikutnya;
+- tiga penerbangan terdekat, bergantian antara keberangkatan dan kedatangan setiap menit.
+
+- **Aman untuk layar:** teks diredupkan, isinya bergeser sedikit setiap menit supaya tidak membekas, dan diperbarui sekali semenit.
+- **Malam hari** (selama jam tidur anak, atau pukul 21.00–05.00 kalau tidak ada PIN orang tua), hanya jam besar yang sangat redup yang tampil.
+- **Tombol apa pun menutupnya.** Tekanan pertama tidak ikut membuka aplikasi.
+- Waktu screensaver tidak dihitung sebagai jam nonton anak. Azan dan notifikasi tetap muncul di atasnya.
+- Diatur di **Pengaturan orang tua**:
+  - **Screensaver layar utama**: mati, 5, 10, 15, atau 30 menit;
+  - **Lihat screensaver sekarang**: pratinjau.
+
+**Screensaver di aplikasi lain** (screensaver sistem) membuat tampilan yang sama muncul saat TV diam di aplikasi lain, misalnya YouTube yang dijeda. Google TV tidak punya menu untuk memilih screensaver dari aplikasi lain, jadi pilihan ini mengubah pengaturan screensaver Android secara langsung:
+- Pengaturan ini memakai izin `WRITE_SECURE_SETTINGS` yang sama dengan DNS bebas iklan.
+- Waktu mulai screensaver sistem disamakan dengan screensaver layar utama.
+- Nilai sebelumnya dikembalikan saat pilihan ini dimatikan.
+- Belum pasti Google TV di setiap TV benar-benar menjalankan screensaver dari aplikasi lain. Kalau setelah diaktifkan layar malah mati lebih cepat, matikan lagi pilihan ini.
 
 ### DNS bebas iklan
 
@@ -171,11 +200,7 @@ Di menu **Pengaturan orang tua** ada pilihan **DNS bebas iklan**. Pilihan ini me
 - **Iklan YouTube tidak ikut terblokir**, karena iklannya datang dari server yang sama dengan videonya. Yang tersaring adalah iklan dan pelacak di aplikasi lain, browser, dan layanan bawaan TV.
 - Kalau suatu saat server DNS-nya mati, TV kehilangan internet. Pilih **Mati** di menu ini; menu Ringan tetap bisa dibuka tanpa internet. Kalau ada aplikasi yang bermasalah setelah DNS diaktifkan, matikan juga dari sini.
 
-### Prakiraan per jam
-
-Kartu cuaca menampilkan 6 jam berikutnya (jam, ikon kecil, suhu), dari permintaan Open-Meteo yang sama tanpa panggilan tambahan. Ikon kecilnya tidak beranimasi supaya tetap ringan.
-
-## Cuaca, karaoke, dan papan penerbangan
+## Cuaca, karaoke, dan penerbangan
 
 Semua pengaturan ada di satu file, `config.json`, yang dikirim ke TV lewat adb. File ini berisi API key, jadi sudah dikecualikan di `.gitignore` dan di TV disimpan di folder privat aplikasi.
 
@@ -185,26 +210,30 @@ cp config.contoh.json config.json
 ./scripts/kirim-config.sh
 ```
 
-Tanpa `config.json`, cuaca dan jadwal sholat memakai Makassar, tiga baris karaoke memakai kata kunci bawaan, jam tayang nonaktif, dan panel penerbangan meminta API key.
+Tanpa `config.json`, cuaca dan jadwal sholat memakai Makassar, tiga tile karaoke memakai kata kunci bawaan, jatah nonton anak nonaktif (kecuali PIN dibuat di TV), dan kartu penerbangan meminta API key.
 
-`kirim-config.sh` sengaja tidak menutup paksa Ringan, karena Android ikut mematikan layanan aksesibilitas aplikasi yang ditutup paksa. Ringan membaca ulang `config.json` setiap kali papannya dibuka.
+`kirim-config.sh` sengaja tidak menutup paksa Ringan, karena Android ikut mematikan layanan aksesibilitas aplikasi yang ditutup paksa. Ringan membaca ulang `config.json` setiap kali layar utamanya dibuka.
+
+### Prakiraan per jam
+
+Kartu cuaca menampilkan 6 jam berikutnya (jam, ikon kecil, suhu), dari permintaan Open-Meteo yang sama tanpa panggilan tambahan. Ikon kecilnya tidak beranimasi supaya tetap ringan.
 
 ### API key AeroDataBox
 
 1. Daftar paket **Basic** (gratis) lewat [RapidAPI](https://rapid.aerodatabox.com/pricing) atau [API.Market](https://apimarket.aerodatabox.com/).
 2. Pastikan sudah menekan tombol berlangganan paket **Basic**; tanpa itu RapidAPI menolak dengan pesan *"You are not subscribed to this API"*.
 3. Salin API key-nya ke `flights.apiKey`, lalu isi `flights.provider` sesuai tempat mendaftar: `"rapidapi"`, `"apimarket"`, atau `"aerodatabox"` (daftar langsung di situs AeroDataBox).
-4. Jalankan `./scripts/kirim-config.sh`. Kalau key ditolak, panel di TV menampilkan kode HTTP-nya.
+4. Jalankan `./scripts/kirim-config.sh`. Kalau key ditolak, kartu penerbangan di TV menampilkan kode HTTP-nya.
 
-Panel kanan bergantian tiap 10 detik antara KEBERANGKATAN dan KEDATANGAN, masing-masing 5 penerbangan terdekat. Keduanya datang dari satu permintaan yang sama. Tiap baris menampilkan logo maskapai di kotak putih; kalau logonya tidak tersedia (misalnya Pelita Air), yang tampil kode maskapai dan namanya. Status hanya ditulis kalau perlu diperhatikan (BATAL, TUNDA, BOARDING, dan seterusnya); penerbangan yang sekadar terjadwal tidak diberi tulisan.
+Kartu penerbangan bergantian tiap 10 detik antara keberangkatan dan kedatangan, masing-masing 3 penerbangan terdekat. Keduanya datang dari satu permintaan yang sama. Tiap baris menampilkan logo maskapai di kotak putih; kalau logonya tidak tersedia (misalnya Pelita Air), yang tampil kode maskapai dan namanya. Status hanya ditulis kalau perlu diperhatikan (Batal, Tunda, Boarding, dan seterusnya); penerbangan yang sekadar terjadwal tidak diberi tulisan.
 
-Paket Basic memberi 400 unit per bulan, dan satu kali ambil jadwal bandara memakai 2 unit, jadi sekitar 200 kali per bulan. Karena itu Ringan mengambil jadwal 12 jam ke depan paling sering tiap 4 jam (`refreshMinutes: 240`, paling banyak ±180 kali per bulan), menyimpannya di TV, lalu menyaring penerbangan yang sudah lewat tiap 30 detik tanpa memakai kuota. Akibatnya status seperti BOARDING atau TERTUNDA bisa terlambat sampai 4 jam. Kalau naik ke paket berbayar, perkecil `refreshMinutes`.
+Paket Basic memberi 400 unit per bulan, dan satu kali ambil jadwal bandara memakai 2 unit, jadi sekitar 200 kali per bulan. Karena itu Ringan mengambil jadwal 12 jam ke depan paling sering tiap 4 jam (`refreshMinutes: 240`, paling banyak ±180 kali per bulan), menyimpannya di TV, lalu menyaring penerbangan yang sudah lewat tiap 30 detik tanpa memakai kuota. Akibatnya status seperti Boarding atau Tertunda bisa terlambat sampai 4 jam. Kalau naik ke paket berbayar, perkecil `refreshMinutes`.
 
-Paket gratis hanya untuk penggunaan non-komersial dan wajib mencantumkan sumber data, karena itu ada tulisan "AeroDataBox" di judul panel. Ganti `flights.airport` dengan kode IATA lain (misalnya `CGK`) untuk bandara lain.
+Paket gratis hanya untuk penggunaan non-komersial dan wajib mencantumkan sumber data, karena itu ada tulisan "AeroDataBox" di pojok kartu penerbangan. Ganti `flights.airport` dengan kode IATA lain (misalnya `CGK`) untuk bandara lain.
 
-Arti status keberangkatan: TERJADWAL, CHECK-IN, BOARDING, TUTUP (gerbang ditutup), BERANGKAT, TUNDA dengan jam baru, BATAL, dan DIALIHKAN. Untuk kedatangan: TERJADWAL, DI UDARA, MENDARAT, TIBA, TUNDA, BATAL, dan DIALIHKAN.
+Arti status keberangkatan: Check-in, Boarding, Gate tutup, Berangkat, Tunda dengan jam baru, Batal, dan Dialihkan. Untuk kedatangan: Di udara, Mendarat, Tiba, Tunda, Batal, dan Dialihkan. Penerbangan yang sekadar terjadwal tidak diberi status.
 
-Untuk UPG, AeroDataBox (per Oktober 2026) hanya punya data jadwal, tanpa status langsung. Jadi yang muncul umumnya TERJADWAL atau BATAL, dan penerbangan hilang dari papan begitu jamnya lewat. Status langsung tiap bandara bisa dicek gratis (0 unit) di endpoint `/health/services/airports/{ICAO}/feeds`.
+Untuk UPG, AeroDataBox (per Oktober 2026) hanya punya data jadwal, tanpa status langsung. Jadi umumnya tidak ada status selain Batal, dan penerbangan hilang dari kartu begitu jamnya lewat. Status langsung tiap bandara bisa dicek gratis (0 unit) di endpoint `/health/services/airports/{ICAO}/feeds`.
 
 ### Status langsung dari FlightAware (opsional, berbayar per pemakaian)
 
@@ -219,34 +248,35 @@ Paket **AeroAPI Personal** tidak punya biaya minimum dan memberi gratis US$5 per
 
 Cara Ringan menjaga biaya:
 
-- Satu pembaruan = 2 panggilan (keberangkatan dan kedatangan) = US$0,01. Pembaruan paling sering tiap `refreshMinutes` (15), dan hanya saat layar launcher terlihat.
+- Satu pembaruan = 2 panggilan (keberangkatan dan kedatangan) = US$0,01. Pembaruan paling sering tiap `refreshMinutes` (15), dan hanya saat layar utama terlihat.
 - Begitu pemakaian bulan ini (bulan kalender UTC) mencapai `monthlyBudgetUsd` (4,5, atau 900 panggilan), Ringan berhenti memanggil FlightAware sampai bulan berikutnya. Hanya panggilan yang berhasil yang dihitung.
-- Lisensi AeroAPI Personal (klausul 12) melarang data FlightAware dipakai bersamaan dengan penyedia data penerbangan lain. Karena itu, selama `flightaware.apiKey` diisi, panel **hanya** memakai FlightAware. Kalau batas tercapai, panggilan gagal, atau data lebih tua dari 2 kali `refreshMinutes`, panel menampilkan keterangannya, bukan jadwal AeroDataBox. Untuk kembali ke AeroDataBox, kosongkan `flightaware.apiKey`.
-- Pemakaian bulan ini terlihat di menu Ringan (tahan OK pada baris "Aplikasi lain").
+- Lisensi AeroAPI Personal (klausul 12) melarang data FlightAware dipakai bersamaan dengan penyedia data penerbangan lain. Karena itu, selama `flightaware.apiKey` diisi, kartu penerbangan **hanya** memakai FlightAware. Kalau batas tercapai, panggilan gagal, atau data lebih tua dari 2 kali `refreshMinutes`, kartu menampilkan keterangannya, bukan jadwal AeroDataBox. Untuk kembali ke AeroDataBox, kosongkan `flightaware.apiKey`.
+- Pemakaian bulan ini terlihat di menu Ringan (tile **Pengaturan**).
 
 Penghitung ini hanya mencatat panggilan dari Ringan. Kalau key yang sama dipakai di tempat lain, pantau juga pemakaian di portal AeroAPI.
 
-Arti status FlightAware: DI UDARA, MENDARAT, TIBA, TUNDA dengan perkiraan jam baru, BERANGKAT, GATE (nomor gerbang), BATAL, dan DIALIHKAN.
+Arti status FlightAware: Di udara, Mendarat, Tiba, Tunda dengan perkiraan jam baru, Berangkat, Gate (nomor gerbang), Batal, dan Dialihkan.
 
 ## Struktur kode
 
-- `MainActivity.kt`: papan keberangkatan (layar Home), jam, cuaca, dan panel penerbangan beserta cache-nya.
+- `MainActivity.kt`: layar Home bergaya Apple TV (jam, sholat, cuaca, kartu penerbangan beserta cache-nya, tile aplikasi, foto latar), pilihan penonton, dan layar terkunci.
+- `PinPad.kt`: papan angka PIN gaya iPhone.
 - `AllAppsActivity.kt`: grid semua aplikasi.
-- `FlapView.kt`: teks split-flap; hanya digambar ulang saat hurufnya berubah.
 - `WeatherView.kt`: ikon cuaca beranimasi.
 - `AirlineLogos.kt`: unduh dan simpan logo maskapai.
-- `RemoteKeyService.kt`: layanan aksesibilitas penyaring tombol remote dan penghitung jam tayang.
-- `Parental.kt`: aturan jam tayang, jam tidur, dan PIN.
+- `RemoteKeyService.kt`: layanan aksesibilitas: penyaring tombol remote, pertanyaan penonton saat TV menyala, penghitung jam nonton anak, dan layar azan.
+- `Parental.kt`: penonton, jatah nonton anak, jam tidur, dan kunci Setelan.
 - `PrayerTimes.kt`: perhitungan jadwal sholat offline.
-- `PrayerCall.kt`: pengumuman dan azan saat masuk waktu sholat.
+- `PrayerCall.kt` dan `AzanPlayer.kt`: azan saat masuk waktu sholat.
 - `ParentSettings.kt`: menu pengaturan orang tua di TV, disimpan terpisah dari `config.json`.
 - `PrivateDns.kt`: DNS bebas iklan lewat DNS pribadi Android.
-- `Announcer.kt`: bel bandara dan pengumuman suara (rekaman, dengan cadangan TTS).
-- `Network.kt`: permintaan ke Open-Meteo dan AeroDataBox, plus terjemahan status penerbangan ke teks papan.
+- `BoardSaver.kt`: tampilan dan pengaturan screensaver.
+- `BoardDream.kt`: screensaver sistem dengan tampilan yang sama.
+- `Network.kt`: permintaan ke Open-Meteo dan AeroDataBox, plus terjemahan status penerbangan.
 - `FlightAware.kt`: status langsung dari FlightAware AeroAPI.
 - `RinganConfig.kt`: membaca `config.json`.
-- `AppLoader.kt`, `LauncherPrefs.kt`, `AppActions.kt`: daftar aplikasi, isi papan, dan cara membuka aplikasi.
-- `app/src/main/res/values/colors.xml` dan `dimens.xml`: warna papan dan ukuran kotak huruf.
+- `AppLoader.kt`, `LauncherPrefs.kt`, `AppActions.kt`: daftar aplikasi, isi layar utama, roda angka, dan cara membuka aplikasi.
+- `app/src/main/res/values/colors.xml` dan `dimens.xml`: warna dan ukuran tema Apple TV.
 
 ## Lisensi
 
